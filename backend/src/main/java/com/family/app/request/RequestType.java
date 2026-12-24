@@ -1,3 +1,24 @@
 package com.family.app.request;
 
-public enum RequestType { ALLOWANCE }
+import java.util.List;
+
+/** 요청 종류와 승인 조건. */
+public enum RequestType {
+
+    /** 부모 중 한 명이 승인하면 끝난다. */
+    ALLOWANCE(false),
+    /** 고른 사람이 모두 승인해야 한다. */
+    AGENDA(true);
+
+    private final boolean needsEveryone;
+
+    RequestType(boolean needsEveryone) {
+        this.needsEveryone = needsEveryone;
+    }
+
+    boolean isApprovedBy(List<RequestApprover> approvers) {
+        return needsEveryone
+                ? approvers.stream().allMatch(RequestApprover::hasApproved)
+                : approvers.stream().anyMatch(RequestApprover::hasApproved);
+    }
+}

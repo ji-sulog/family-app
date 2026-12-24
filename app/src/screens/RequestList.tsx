@@ -74,6 +74,9 @@ function RequestCard({ request: r, onDecided, onRetry }: {
           {a.name} {a.decision === 'APPROVED' ? '승인' : '반려'}{a.comment ? `: ${a.comment}` : ''}
         </Sub>
       ))}
+      {r.type === 'AGENDA' && r.status === 'PENDING' && (
+        <Sub>모두 승인해야 해요 · 남은 사람: {r.approvers.filter((a) => !a.decision).map((a) => a.name).join(', ')}</Sub>
+      )}
       {onDecided && (
         <>
           <Field label="한마디 (반려할 때는 꼭 적어주세요)" value={comment} onChangeText={setComment} maxLength={500} />

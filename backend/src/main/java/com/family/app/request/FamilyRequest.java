@@ -84,7 +84,15 @@ public class FamilyRequest {
         return request;
     }
 
-    /** 반려는 한 명이면 끝나고, 용돈은 부모 한 명의 승인으로 끝난다. */
+    public static FamilyRequest agenda(Member requester, List<Member> approvers, String title, String reason,
+            FamilyRequest previous, UUID idempotencyKey, Instant now) {
+        if (approvers.stream().anyMatch(a -> a.getId().equals(requester.getId()))) {
+            throw new DomainException(Kind.INVALID, "나 말고 다른 가족을 골라주세요.");
+        }
+        return new FamilyRequest(RequestType.AGENDA, requester, approvers, title, reason, previous, idempotencyKey, now);
+    }
+
+    /** 반려는 한 명이면 끝난다. 승인은 종류별 조건을 채웠을 때 끝나고, 아직이면 대기로 남는다. */
     public void decide(Member member, Decision decision, String comment, Instant now) {
         status.requirePending();
         RequestApprover approver = approvers.stream().filter(a -> a.isFor(member)).findFirst()
@@ -94,8 +102,11 @@ public class FamilyRequest {
         }
         approver.decide(decision, comment, now);
 
-        status = status.changeTo(
-                decision == Decision.REJECTED ? RequestStatus.REJECTED : RequestStatus.APPROVED);
+        if (decision == Decision.REJECTED) {
+            status = status.changeTo(RequestStatus.REJECTED);
+        } else if (type.isApprovedBy(approvers)) {
+            status = status.changeTo(RequestStatus.APPROVED);
+        }
     }
 
     private void requireRetryableBy(Member member, RequestType type) {

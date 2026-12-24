@@ -1,6 +1,7 @@
 package com.family.app.request;
 
 import java.time.Clock;
+import java.util.List;
 
 import com.family.app.common.DomainException;
 import com.family.app.common.DomainException.Kind;
@@ -31,6 +32,16 @@ class RequestWriter {
                 members.findByFamilyIdAndRoleOrderById(child.getFamilyId(), Role.PARENT),
                 cmd.reason(), cmd.amount(), cmd.neededBy(), previous(cmd.previousRequestId()),
                 cmd.idempotencyKey(), clock.instant()));
+    }
+
+    @Transactional
+    RequestView save(Member requester, AgendaSubmit cmd) {
+        List<Member> approvers = members.findAllById(cmd.approverIds());
+        if (approvers.size() != cmd.approverIds().size()) {
+            throw new DomainException(Kind.INVALID, "우리 가족만 결정할 사람으로 고를 수 있어요.");
+        }
+        return save(FamilyRequest.agenda(requester, approvers, cmd.title(), cmd.reason(),
+                previous(cmd.previousRequestId()), cmd.idempotencyKey(), clock.instant()));
     }
 
     private RequestView save(FamilyRequest request) {

@@ -12,7 +12,7 @@ export type Approver = {
 
 export type FamilyRequest = {
   id: number;
-  type: 'ALLOWANCE';
+  type: 'ALLOWANCE' | 'AGENDA';
   title: string;
   reason: string;
   status: 'PENDING' | 'APPROVED' | 'REJECTED';
@@ -57,6 +57,13 @@ export function createApi(memberId: number) {
       neededBy: string | null;
       previousRequestId: number | null;
     }) => call<FamilyRequest>('POST', '/api/requests/allowance', body),
+    submitAgenda: (body: {
+      idempotencyKey: string;
+      title: string;
+      reason: string;
+      approverIds: number[];
+      previousRequestId: number | null;
+    }) => call<FamilyRequest>('POST', '/api/requests/agenda', body),
     decide: (id: number, decision: 'APPROVED' | 'REJECTED', comment: string) =>
       call<FamilyRequest>('POST', `/api/requests/${id}/decision`, { decision, comment: comment.trim() || null }),
   };
