@@ -25,6 +25,13 @@ export type FamilyRequest = {
   approvers: Approver[];
 };
 
+export type Spending = {
+  month: string;
+  expenses: { category: string; label: string; amount: number | null }[];
+  allowances: { childId: number; name: string; regular: number; requested: number }[];
+  total: number | null;
+};
+
 export type Api = ReturnType<typeof createApi>;
 
 export function createApi(memberId: number) {
@@ -64,6 +71,11 @@ export function createApi(memberId: number) {
       approverIds: number[];
       previousRequestId: number | null;
     }) => call<FamilyRequest>('POST', '/api/requests/agenda', body),
+    spending: (month: string) => call<Spending>('GET', `/api/spending/${month}`),
+    updateSpending: (month: string, body: {
+      expenses: Record<string, number>;
+      regularAllowances: Record<number, number>;
+    }) => call<Spending>('PUT', `/api/spending/${month}`, body),
     decide: (id: number, decision: 'APPROVED' | 'REJECTED', comment: string) =>
       call<FamilyRequest>('POST', `/api/requests/${id}/decision`, { decision, comment: comment.trim() || null }),
   };
