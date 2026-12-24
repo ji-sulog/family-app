@@ -1,6 +1,15 @@
 const BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8080';
 
-export type Member = { id: number; name: string; role: 'PARENT' | 'CHILD' };
+export type Visibility = 'SHARED_ONLY' | 'FULL';
+
+export type Member = {
+  id: number;
+  name: string;
+  role: 'PARENT' | 'CHILD';
+  /** 부모가 볼 때 자녀에게만 있다. */
+  visibility: Visibility | null;
+  recommendedVisibility: Visibility | null;
+};
 
 export type Approver = {
   memberId: number;
@@ -12,7 +21,7 @@ export type Approver = {
 
 export type FamilyRequest = {
   id: number;
-  type: 'ALLOWANCE' | 'AGENDA';
+  type: 'ALLOWANCE' | 'VISIBILITY' | 'AGENDA';
   title: string;
   reason: string;
   status: 'PENDING' | 'APPROVED' | 'REJECTED';
@@ -27,6 +36,7 @@ export type FamilyRequest = {
 
 export type Spending = {
   month: string;
+  visibility: Visibility | null;
   expenses: { category: string; label: string; amount: number | null }[];
   allowances: { childId: number; name: string; regular: number; requested: number }[];
   total: number | null;
@@ -64,6 +74,10 @@ export function createApi(memberId: number) {
       neededBy: string | null;
       previousRequestId: number | null;
     }) => call<FamilyRequest>('POST', '/api/requests/allowance', body),
+    changeVisibility: (childId: number, visibility: Visibility) =>
+      call<Member[]>('PUT', `/api/members/${childId}/visibility`, { visibility }),
+    submitVisibility: (body: { idempotencyKey: string; reason: string; previousRequestId: number | null }) =>
+      call<FamilyRequest>('POST', '/api/requests/visibility', body),
     submitAgenda: (body: {
       idempotencyKey: string;
       title: string;

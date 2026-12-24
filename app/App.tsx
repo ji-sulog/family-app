@@ -9,6 +9,8 @@ import { AgendaForm } from './src/screens/AgendaForm';
 import { RequestList } from './src/screens/RequestList';
 import { SpendingForm } from './src/screens/SpendingForm';
 import { SpendingScreen } from './src/screens/SpendingScreen';
+import { VisibilityForm } from './src/screens/VisibilityForm';
+import { VisibilitySettings } from './src/screens/VisibilitySettings';
 import { SessionContext, useLoad, useSession } from './src/session';
 import { Button, Chip, colors, ErrorText, Label, Row, Sub } from './src/ui';
 
@@ -53,9 +55,11 @@ function Home({ memberId, onSwitch }: { memberId: number; onSwitch: (id: number)
 }
 
 type Screen =
-  | { name: 'requests' | 'spending' }
+  | { name: 'requests' | 'spending' | 'visibilitySettings' }
   | { name: 'spendingForm'; spending: Spending }
-  | { name: 'allowance' | 'agenda'; previous?: FamilyRequest };
+  | { name: 'allowance' | 'visibility' | 'agenda'; previous?: FamilyRequest };
+
+const FORM = { ALLOWANCE: 'allowance', VISIBILITY: 'visibility', AGENDA: 'agenda' } as const;
 
 function Screens() {
   const { me } = useSession();
@@ -74,7 +78,8 @@ function Screens() {
       )}
       {screen.name === 'spending' && (
         <SpendingScreen key={month} month={month} onMonth={setMonth}
-          onEdit={(spending) => setScreen({ name: 'spendingForm', spending })} />
+          onEdit={(spending) => setScreen({ name: 'spendingForm', spending })}
+          onVisibility={() => setScreen(me.role === 'PARENT' ? { name: 'visibilitySettings' } : { name: 'visibility' })} />
       )}
       {screen.name === 'spendingForm' && (
         <SpendingForm spending={screen.spending} onDone={goSpending} onCancel={goSpending} />
@@ -85,11 +90,15 @@ function Screens() {
             {me.role === 'CHILD' && <Button label="용돈 요청하기" onPress={() => setScreen({ name: 'allowance' })} />}
             <Button label="의제 올리기" onPress={() => setScreen({ name: 'agenda' })} />
           </Row>
-          <RequestList onRetry={(previous) => setScreen({ name: previous.type === 'AGENDA' ? 'agenda' : 'allowance', previous })} />
+          <RequestList onRetry={(previous) => setScreen({ name: FORM[previous.type], previous })} />
         </>
       )}
       {screen.name === 'allowance' && (
         <AllowanceForm previous={screen.previous} onDone={goRequests} onCancel={goRequests} />
+      )}
+      {screen.name === 'visibilitySettings' && <VisibilitySettings onDone={goSpending} />}
+      {screen.name === 'visibility' && (
+        <VisibilityForm previous={screen.previous} onDone={goRequests} onCancel={goSpending} />
       )}
       {screen.name === 'agenda' && (
         <AgendaForm previous={screen.previous} onDone={goRequests} onCancel={goRequests} />

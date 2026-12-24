@@ -29,9 +29,14 @@ class RequestWriter {
     @Transactional
     RequestView save(Member child, AllowanceSubmit cmd) {
         return save(FamilyRequest.allowance(child,
-                members.findByFamilyIdAndRoleOrderById(child.getFamilyId(), Role.PARENT),
-                cmd.reason(), cmd.amount(), cmd.neededBy(), previous(cmd.previousRequestId()),
+                parentsOf(child), cmd.reason(), cmd.amount(), cmd.neededBy(), previous(cmd.previousRequestId()),
                 cmd.idempotencyKey(), clock.instant()));
+    }
+
+    @Transactional
+    RequestView save(Member child, VisibilitySubmit cmd) {
+        return save(FamilyRequest.visibility(child, parentsOf(child), cmd.reason(),
+                previous(cmd.previousRequestId()), cmd.idempotencyKey(), clock.instant()));
     }
 
     @Transactional
@@ -46,6 +51,10 @@ class RequestWriter {
 
     private RequestView save(FamilyRequest request) {
         return RequestView.of(requests.saveAndFlush(request));
+    }
+
+    private List<Member> parentsOf(Member child) {
+        return members.findByFamilyIdAndRoleOrderById(child.getFamilyId(), Role.PARENT);
     }
 
     private FamilyRequest previous(Long id) {

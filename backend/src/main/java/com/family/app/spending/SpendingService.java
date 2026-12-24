@@ -36,13 +36,13 @@ class SpendingService {
     @Transactional(readOnly = true)
     SpendingView view(Member me, YearMonth month) {
         requireSupported(month);
-        boolean seesAll = me.isParent();
+        boolean seesAll = me.seesAllSpending();
         List<SpendingView.Expense> visible = expenses(me.getFamilyId(), month,
                 seesAll ? Arrays.asList(ExpenseCategory.values()) : ExpenseCategory.shared());
         // 형제끼리는 서로의 용돈을 보지 못한다
         List<SpendingView.Allowance> visibleAllowances = allowances(me.isParent() ? children(me) : List.of(me), month);
         Long total = seesAll ? total(visible, visibleAllowances) : null;
-        return new SpendingView(month, visible, visibleAllowances, total);
+        return new SpendingView(month, me.getVisibility(), visible, visibleAllowances, total);
     }
 
     @Transactional

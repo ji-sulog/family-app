@@ -20,20 +20,35 @@ public class Member {
     private Role role;
     private String name;
     private LocalDate birthDate;
+    /** 부모는 null이다. */
+    @Enumerated(EnumType.STRING)
+    private Visibility visibility;
 
     protected Member() {
     }
 
-    public Member(Long id, Long familyId, Role role, String name, LocalDate birthDate) {
+    public Member(Long id, Long familyId, Role role, String name, LocalDate birthDate, Visibility visibility) {
         this.id = id;
         this.familyId = familyId;
         this.role = role;
         this.name = name;
         this.birthDate = birthDate;
+        this.visibility = visibility;
     }
 
     public boolean isParent() {
         return role == Role.PARENT;
+    }
+
+    public boolean seesAllSpending() {
+        return isParent() || visibility == Visibility.FULL;
+    }
+
+    public void changeVisibility(Visibility visibility) {
+        if (isParent()) {
+            throw new IllegalStateException("부모에게는 공개 범위가 없다");
+        }
+        this.visibility = visibility;
     }
 
     public Long getId() {
@@ -50,5 +65,13 @@ public class Member {
 
     public String getName() {
         return name;
+    }
+
+    public LocalDate getBirthDate() {
+        return birthDate;
+    }
+
+    public Visibility getVisibility() {
+        return visibility;
     }
 }
