@@ -1,5 +1,6 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { ApiError } from './api';
 import { useSession } from './session';
 
 /** 화면이 열릴 때와 다시 돌아왔을 때 불러오고, reload로 다시 부른다. 늦게 도착한 이전 응답은 버린다. */
@@ -57,7 +58,7 @@ export function useSubmit() {
     try {
       await action();
     } catch (e) {
-      setError((e as Error).message);
+      setError(e instanceof ApiError && e.status === 423 ? '잠겨 있어서 보내지 못했어요. 다시 눌러주세요.' : (e as Error).message);
     } finally {
       running.current = false;
       setBusy(false);

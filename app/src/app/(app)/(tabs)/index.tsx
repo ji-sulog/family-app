@@ -4,7 +4,7 @@ import { api } from '../../../api';
 import { FamilyRow } from '../../../components/FamilyRow';
 import { RequestCard } from '../../../components/RequestCard';
 import { Button, Card, Empty, LoadState, Notice, Screen, Section, Sub, TextLink } from '../../../components/ui';
-import { dateTime, josa, monthName, thisMonth, won } from '../../../format';
+import { josa, monthName, thisMonth, won } from '../../../format';
 import { useLoad } from '../../../hooks';
 import { useRequests } from '../../../requests';
 import { useMe } from '../../../session';
@@ -53,16 +53,16 @@ export default function Home() {
         </Notice>
       )}
 
-      {arrived.map((m) => (
-        <Notice key={m.id} mood="yay" title={`${josa(m.name, '이', '가')} 들어왔어요`}
-          text={`${dateTime(m.joinedAt!)}. 모르는 일이면 가족 탭에서 새 링크를 만들어주세요. 들어온 기기가 바로 로그아웃돼요.`} />
-      ))}
-
       {mine.length > 0 && (
         <Section title="내가 결정할 차례"
           action={mine.length > MAX_CARDS && <TextLink label={`${mine.length}건 모두 보기`} onPress={() => router.push('/requests')} />}>
           {mine.slice(0, MAX_CARDS).map((r) => <RequestCard key={r.id} request={r} />)}
         </Section>
+      )}
+
+      {arrived.length > 0 && (
+        <Notice mood="yay" title={`${josa(arrived.map((m) => m.name).join(', '), '이', '가')} 들어왔어요`}
+          text="모르는 일이면 가족 탭에서 새 링크를 만들어주세요. 들어온 기기가 바로 로그아웃돼요." />
       )}
 
       {spending.data && (
