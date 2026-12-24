@@ -8,6 +8,8 @@ export type Member = {
   role: 'PARENT' | 'CHILD';
   /** 부모가 등록만 해두고 아직 가입하지 않았으면 false */
   joined: boolean;
+  /** 마지막으로 초대 링크로 들어온 때. 부모에게만 알려준다. */
+  joinedAt: string | null;
   /** 부모가 볼 때 자녀에게만 있다. */
   visibility: Visibility | null;
   recommendedVisibility: Visibility | null;
@@ -15,7 +17,7 @@ export type Member = {
 
 export type Me = { id: number; name: string; role: Member['role']; familyName: string };
 
-export type Invitation = { code: string; expiresAt: string };
+export type Invitation = { token: string; expiresAt: string };
 
 export type Approver = {
   memberId: number;
@@ -54,10 +56,10 @@ export class ApiError extends Error {
   }
 }
 
-let onExpired = () => {};
-/** 쓰는 도중 로그인이 끊기면 부른다. */
-export const setOnExpired = (handler: () => void) => {
-  onExpired = handler;
+let onStopped = (_: 'guest' | 'locked') => {};
+/** 쓰는 도중 로그인이 끊기거나(guest) 자리를 비워 잠기면(locked) 부른다. */
+export const setOnStopped = (handler: typeof onStopped) => {
+  onStopped = handler;
 };
 
 export async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -74,7 +76,8 @@ export async function call<T>(method: string, path: string, body?: unknown): Pro
     throw new ApiError('서버에 연결할 수 없어요. 잠시 뒤 다시 해주세요.', 0);
   }
   if (!response.ok) {
-    if (response.status === 401 && !path.startsWith('/api/auth/')) onExpired();
+    if (response.status === 401 && !path.startsWith('/api/auth/')) onStopped('guest');
+    if (response.status === 423) onStopped('locked');
     const problem = await response.json().catch(() => null);
     throw new ApiError(problem?.detail ?? '문제가 생겼어요. 잠시 뒤 다시 해주세요.', response.status);
   }
@@ -84,11 +87,13 @@ export async function call<T>(method: string, path: string, body?: unknown): Pro
 
 export const api = {
   me: () => call<Me>('GET', '/api/me'),
-  login: (body: { loginId: string; password: string }) => call<void>('POST', '/api/auth/login', body),
+  login: (body: { loginId: string; password: string; pin: string }) => call<void>('POST', '/api/auth/login', body),
   logout: () => call<void>('POST', '/api/auth/logout'),
-  createFamily: (body: { familyName: string; name: string; loginId: string; password: string }) =>
+  createFamily: (body: { familyName: string; name: string; loginId: string; password: string; pin: string }) =>
     call<void>('POST', '/api/auth/families', body),
-  join: (body: { code: string; loginId: string; password: string }) => call<void>('POST', '/api/auth/join', body),
+  openInvitation: (token: string) => call<{ familyName: string; name: string }>('POST', '/api/auth/invitation', { token }),
+  join: (body: { token: string; pin: string }) => call<void>('POST', '/api/auth/join', body),
+  unlock: (pin: string) => call<void>('POST', '/api/auth/unlock', { pin }),
   registerMember: (body: { name: string; role: Member['role']; birthDate: string | null }) =>
     call<Member[]>('POST', '/api/members', body),
   removeMember: (id: number) => call<Member[]>('DELETE', `/api/members/${id}`),

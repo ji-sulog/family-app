@@ -4,7 +4,7 @@ import { api } from '../../../api';
 import { FamilyRow } from '../../../components/FamilyRow';
 import { RequestCard } from '../../../components/RequestCard';
 import { Button, Card, Empty, LoadState, Notice, Screen, Section, Sub, TextLink } from '../../../components/ui';
-import { monthName, thisMonth, won } from '../../../format';
+import { dateTime, josa, monthName, thisMonth, won } from '../../../format';
 import { useLoad } from '../../../hooks';
 import { useRequests } from '../../../requests';
 import { useMe } from '../../../session';
@@ -12,6 +12,7 @@ import { colors } from '../../../theme';
 import { Text } from '../../../components/Text';
 
 const MAX_CARDS = 3;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 export default function Home() {
   const router = useRouter();
@@ -19,11 +20,13 @@ export default function Home() {
   const requests = useRequests();
   const month = thisMonth();
   const spending = useLoad(() => api.spending(month));
-  const family = useLoad(api.members);
-  const { data, mine, waiting } = requests;
+  const { data, family, mine, waiting } = requests;
 
-  const alone = me.isParent && family.data?.length === 1;
-  const notJoined = me.isParent ? family.data?.filter((m) => !m.joined) ?? [] : [];
+  const alone = me.isParent && family?.length === 1;
+  const notJoined = me.isParent ? family?.filter((m) => !m.joined) ?? [] : [];
+  // 내가 들어온 뒤, 최근 하루 안에 들어온 가족. 들어온 때는 부모에게만 온다.
+  const since = Math.max(Date.now() - DAY_MS, Date.parse(family?.find((m) => m.id === me.id)?.joinedAt ?? '') || 0);
+  const arrived = family?.filter((m) => m.joinedAt && Date.parse(m.joinedAt) > since) ?? [];
   const recent = data?.filter((r) => r.status !== 'PENDING').slice(0, 2) ?? [];
   const turns = new Set(data?.filter((r) => r.status === 'PENDING').flatMap((r) => r.approvers.filter((a) => !a.decision).map((a) => a.memberId)));
   const title = !data ? '우리 집 살림' : mine.length > 0 ? `도장 기다리는 일이\n${mine.length}건 있어요`
@@ -31,8 +34,8 @@ export default function Home() {
 
   return (
     <Screen title={title} sub={`${me.familyName} · ${me.name}`}
-      onRefresh={async () => { await Promise.all([requests.reload(), spending.reload(), family.reload()]); }}
-      top={family.data && <FamilyRow members={family.data} turns={turns} />}
+      onRefresh={async () => { await Promise.all([requests.reload(), spending.reload()]); }}
+      top={family && <FamilyRow members={family} turns={turns} />}
       header={(
         <View style={styles.actions}>
           {!me.isParent && <Button icon="wallet-outline" label="용돈 요청" onPress={() => router.push('/new/allowance')} />}
@@ -44,11 +47,16 @@ export default function Home() {
 
       {(alone || notJoined.length > 0) && (
         <Notice mood="hello" title={alone ? '아직 혼자예요. 가족을 불러볼까요?' : `${notJoined.map((m) => m.name).join(', ')} 자리가 비어 있어요`}
-          text={alone ? '이름을 등록하면 초대 코드를 만들 수 있어요.' : '초대 코드를 알려주면 바로 들어올 수 있어요.'}>
-          <Button kind={alone ? 'primary' : 'plain'} label={alone ? '가족 등록하기' : '초대 코드 만들기'}
+          text={alone ? '이름을 등록하면 초대 링크를 보낼 수 있어요.' : '초대 링크를 보내면 바로 들어올 수 있어요.'}>
+          <Button kind={alone ? 'primary' : 'plain'} label={alone ? '가족 등록하기' : '초대 링크 보내기'}
             onPress={() => router.push(alone ? '/new/member' : '/family')} />
         </Notice>
       )}
+
+      {arrived.map((m) => (
+        <Notice key={m.id} mood="yay" title={`${josa(m.name, '이', '가')} 들어왔어요`}
+          text={`${dateTime(m.joinedAt!)}. 모르는 일이면 가족 탭에서 새 링크를 만들어주세요. 들어온 기기가 바로 로그아웃돼요.`} />
+      ))}
 
       {mine.length > 0 && (
         <Section title="내가 결정할 차례"

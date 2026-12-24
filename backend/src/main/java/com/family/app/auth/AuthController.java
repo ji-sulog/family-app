@@ -2,10 +2,12 @@ package com.family.app.auth;
 
 import java.util.function.Supplier;
 
+import com.family.app.auth.AuthService.InvitedView;
 import com.family.app.auth.InvitationService.InvitationView;
 import com.family.app.common.DomainException;
 import com.family.app.common.DomainException.Kind;
 import com.family.app.member.CurrentMember;
+import com.family.app.member.LoginMember;
 import com.family.app.member.Member;
 
 import org.springframework.dao.DataIntegrityViolationException;
@@ -26,11 +28,14 @@ class AuthController {
     private final AuthService authService;
     private final InvitationService invitationService;
     private final LoginSession session;
+    private final PinLock pinLock;
 
-    AuthController(AuthService authService, InvitationService invitationService, LoginSession session) {
+    AuthController(AuthService authService, InvitationService invitationService, LoginSession session,
+            PinLock pinLock) {
         this.authService = authService;
         this.invitationService = invitationService;
         this.session = session;
+        this.pinLock = pinLock;
     }
 
     @PostMapping("/api/auth/families")
@@ -42,7 +47,20 @@ class AuthController {
     @PostMapping("/api/auth/join")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void join(@Valid @RequestBody AuthRequests.Join body, HttpServletRequest req, HttpServletResponse res) {
-        session.start(uniqueLoginId(() -> authService.join(body)), req, res);
+        session.start(authService.join(body), req, res);
+    }
+
+    /** 링크 값이 서버 기록에 남지 않게 주소가 아니라 본문으로 받는다. */
+    @PostMapping("/api/auth/invitation")
+    InvitedView invited(@Valid @RequestBody AuthRequests.OpenInvitation body) {
+        return authService.invited(body.token());
+    }
+
+    @PostMapping("/api/auth/unlock")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void unlock(@CurrentMember Member me, @Valid @RequestBody AuthRequests.Unlock body, HttpServletRequest req) {
+        authService.unlock(me, body.pin());
+        pinLock.open(req.getSession());
     }
 
     @PostMapping("/api/auth/login")
@@ -63,7 +81,7 @@ class AuthController {
     }
 
     /** 아이디 중복도 미리 조회하지 않고 유니크 제약의 판단을 따른다. */
-    private static Long uniqueLoginId(Supplier<Long> signUp) {
+    private static LoginMember uniqueLoginId(Supplier<LoginMember> signUp) {
         try {
             return signUp.get();
         } catch (DataIntegrityViolationException e) {

@@ -2,6 +2,8 @@ package com.family.app.auth;
 
 import java.util.List;
 
+import com.family.app.member.LoginMember;
+
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -15,18 +17,21 @@ import jakarta.servlet.http.HttpServletResponse;
 class LoginSession {
 
     private final SecurityContextRepository contexts;
+    private final PinLock pinLock;
 
-    LoginSession(SecurityContextRepository contexts) {
+    LoginSession(SecurityContextRepository contexts, PinLock pinLock) {
         this.contexts = contexts;
+        this.pinLock = pinLock;
     }
 
-    /** 로그인 전의 세션은 버리고 새로 시작한다(세션 고정 공격 방지). 세션에는 구성원 번호만 담는다. */
-    void start(Long memberId, HttpServletRequest request, HttpServletResponse response) {
+    /** 로그인 전의 세션은 버리고 새로 시작한다(세션 고정 공격 방지). */
+    void start(LoginMember login, HttpServletRequest request, HttpServletResponse response) {
         end(request);
         SecurityContext context = SecurityContextHolder.createEmptyContext();
-        context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(memberId, null, List.of()));
+        context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(login, null, List.of()));
         SecurityContextHolder.setContext(context);
         contexts.saveContext(context, request, response);
+        pinLock.open(request.getSession());
     }
 
     void end(HttpServletRequest request) {

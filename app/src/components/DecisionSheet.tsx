@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api, type FamilyRequest } from '../api';
 import { useSubmit } from '../hooks';
 import { useRequests } from '../requests';
+import { useSession } from '../session';
 import { colors, PHONE } from '../theme';
 import { useToast } from './Toast';
 import { Button, Chip, ErrorText, Field, Row, Sub } from './ui';
@@ -25,6 +26,7 @@ export function DecisionSheet({ request, decision, onClose }: {
   onClose: () => void;
 }) {
   const { reload } = useRequests();
+  const locked = useSession().status === 'locked';
   const toast = useToast();
   const insets = useSafeAreaInsets();
   const [comment, setComment] = useState('');
@@ -45,7 +47,8 @@ export function DecisionSheet({ request, decision, onClose }: {
   });
 
   return (
-    <Modal transparent animationType="fade" onRequestClose={onClose}>
+    // 창은 화면 밖에 따로 떠서, 잠글 때 뒤의 화면과 함께 숨겨지지 않는다
+    <Modal visible={!locked} transparent animationType="fade" onRequestClose={onClose}>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <Pressable accessibilityLabel="닫기" accessibilityRole="button" style={styles.backdrop} onPress={busy ? undefined : onClose} />
         <ScrollView style={styles.sheet} keyboardShouldPersistTaps="handled"

@@ -46,3 +46,7 @@ export function josa(name: string, withFinal: string, withoutFinal: string) {
   const code = name.charCodeAt(name.length - 1) - 0xac00;
   return name + (code >= 0 && code <= 11171 && code % 28 > 0 ? withFinal : withoutFinal);
 }
+
+/** "민준으로", "할머니로". ㄹ 받침은 받침이 없는 것처럼 "로"를 붙인다. 예: 아들로 */
+export const asPerson = (name: string) =>
+  (name.charCodeAt(name.length - 1) - 0xac00) % 28 === 8 ? `${name}로` : josa(name, '으로', '로');

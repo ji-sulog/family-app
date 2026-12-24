@@ -11,6 +11,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
+import com.family.app.member.LoginMember;
 import com.family.app.member.Member;
 import com.family.app.member.MemberRepository;
 import com.family.app.request.AgendaSubmit;
@@ -48,10 +49,10 @@ public abstract class IntegrationTest {
 
     @BeforeEach
     void clean() {
-        jdbc.execute("TRUNCATE family_request, allowance_entry, family_expense, account, invitation, spring_session CASCADE");
+        jdbc.execute("TRUNCATE family_request, allowance_entry, family_expense, account, invitation, pin, spring_session CASCADE");
         jdbc.update("DELETE FROM member WHERE id > 5");
         jdbc.update("DELETE FROM family WHERE id > 2");
-        jdbc.update("UPDATE member SET visibility = CASE id WHEN 3 THEN 'FULL' ELSE 'SHARED_ONLY' END WHERE role = 'CHILD'");
+        jdbc.update("UPDATE member SET login_version = 0, visibility = CASE id WHEN 3 THEN 'FULL' WHEN 4 THEN 'SHARED_ONLY' END");
     }
 
     protected Member member(long id) {
@@ -72,7 +73,7 @@ public abstract class IntegrationTest {
 
     /** 로그인한 상태로 보낸다. 실제 로그인은 AuthTest에서 확인한다. */
     private static RequestPostProcessor as(long memberId) {
-        return authentication(UsernamePasswordAuthenticationToken.authenticated(memberId, null, List.of()));
+        return authentication(UsernamePasswordAuthenticationToken.authenticated(new LoginMember(memberId, 0, false), null, List.of()));
     }
 
     protected MvcTestResult get(long memberId, String uri) {

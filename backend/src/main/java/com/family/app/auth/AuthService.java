@@ -9,6 +9,7 @@ import com.family.app.common.DomainException;
 import com.family.app.common.DomainException.Kind;
 import com.family.app.member.Family;
 import com.family.app.member.FamilyRepository;
+import com.family.app.member.LoginMember;
 import com.family.app.member.Member;
 import com.family.app.member.MemberRepository;
 
@@ -25,16 +26,18 @@ class AuthService {
     private final InvitationRepository invitations;
     private final FamilyRepository families;
     private final MemberRepository members;
+    private final PinRepository pins;
     private final PasswordEncoder encoder;
     private final Clock clock;
     private final String unknownUserHash;
 
     AuthService(AccountRepository accounts, InvitationRepository invitations, FamilyRepository families,
-            MemberRepository members, PasswordEncoder encoder, Clock clock) {
+            MemberRepository members, PinRepository pins, PasswordEncoder encoder, Clock clock) {
         this.accounts = accounts;
         this.invitations = invitations;
         this.families = families;
         this.members = members;
+        this.pins = pins;
         this.encoder = encoder;
         this.clock = clock;
         this.unknownUserHash = encoder.encode("no-such-user");
@@ -42,31 +45,69 @@ class AuthService {
 
     /** 가족을 만든 사람이 첫 번째 부모가 된다. */
     @Transactional
-    Long createFamily(AuthRequests.CreateFamily cmd) {
+    LoginMember createFamily(AuthRequests.CreateFamily cmd) {
         Family family = families.save(new Family(cmd.familyName().strip()));
         Member parent = members.save(Member.parent(family.getId(), cmd.name().strip()));
-        return open(parent, cmd.loginId(), cmd.password());
+        parent.join(clock.instant());
+        accounts.saveAndFlush(new Account(parent.getId(), cmd.loginId(), encoder.encode(cmd.password())));
+        return enter(parent, cmd.pin());
     }
 
-    /** 부모가 등록해둔 구성원으로 가입한다. 코드는 한 번만 쓸 수 있다. */
+    record InvitedView(String familyName, String name) {
+    }
+
+    /** 링크를 열면 누구의 자리인지 보여준다. 보기만 해서는 링크를 쓴 것이 아니다. */
+    @Transactional(readOnly = true)
+    InvitedView invited(String token) {
+        Invitation invitation = usable(invitations.findByCodeHash(InvitationToken.hash(token)));
+        Member member = members.findById(invitation.getMemberId()).orElseThrow();
+        return new InvitedView(families.findById(member.getFamilyId()).orElseThrow().getName(), member.getName());
+    }
+
+    /** 링크마다 들어올 사람이 정해져 있다. 누구로 시작할지는 요청이 아니라 링크가 정하고, 한 번만 쓸 수 있다. */
     @Transactional
-    Long join(AuthRequests.Join cmd) {
-        Invitation invitation = invitations.findByCodeHashForUpdate(InvitationCode.hash(cmd.code()))
-                .filter(i -> !i.isExpired(clock.instant()))
-                .orElseThrow(() -> new DomainException(Kind.INVALID, "초대 코드가 틀렸거나 기간이 지났어요."));
+    LoginMember join(AuthRequests.Join cmd) {
+        Invitation invitation = usable(invitations.findByCodeHashForUpdate(InvitationToken.hash(cmd.token())));
         Member member = members.findById(invitation.getMemberId()).orElseThrow();
         invitations.delete(invitation);
-        return open(member, cmd.loginId(), cmd.password());
+        member.join(clock.instant());
+        return enter(member, cmd.pin());
     }
 
-    private Long open(Member member, String loginId, String password) {
-        member.join(clock.instant());
-        accounts.saveAndFlush(new Account(member.getId(), loginId, encoder.encode(password)));
-        return member.getId();
+    private Invitation usable(Optional<Invitation> invitation) {
+        return invitation.filter(i -> !i.isExpired(clock.instant())).orElseThrow(
+                () -> new DomainException(Kind.INVALID, "이미 썼거나 기간이 지난 링크예요. 가족에게 새 링크를 부탁해주세요."));
+    }
+
+    /** 들어올 때마다 숫자 4자리를 새로 정한다. 그래서 잊어버려도 다시 들어오기만 하면 된다. */
+    private LoginMember enter(Member member, String pin) {
+        pins.set(member.getId(), encoder.encode(pin));
+        return new LoginMember(member.getId(), member.getLoginVersion(), true);
+    }
+
+    /** 다섯 번 틀리면 모든 기기에서 로그아웃한다. 틀린 횟수를 남겨야 하므로 트랜잭션을 걸지 않는다. */
+    void unlock(Member me, String number) {
+        if (pins.useTry(me.getId()) == 0) {
+            throw loggedOut(me);
+        }
+        Pin pin = pins.findById(me.getId()).orElseThrow();
+        if (encoder.matches(number, pin.getPinHash())) {
+            pins.clearFailures(me.getId());
+            return;
+        }
+        if (pin.triesLeft() <= 0) {
+            throw loggedOut(me);
+        }
+        throw new DomainException(Kind.INVALID, "번호가 달라요. " + pin.triesLeft() + "번 더 해볼 수 있어요.");
+    }
+
+    private DomainException loggedOut(Member me) {
+        members.endLogins(me.getId());
+        return new DomainException(Kind.UNAUTHENTICATED, "다섯 번 틀려서 로그아웃했어요. 다시 들어와서 번호를 새로 정해주세요.");
     }
 
     /** 실패 횟수를 남겨야 하므로 트랜잭션을 걸지 않는다. 예외로 롤백되면 횟수도 사라진다. */
-    Long login(AuthRequests.Login cmd) {
+    LoginMember login(AuthRequests.Login cmd) {
         Optional<Account> found = accounts.findByLoginId(cmd.loginId().strip().toLowerCase());
         if (found.isEmpty()) {
             // 없는 아이디도 같은 시간이 걸리게 해서 아이디가 있는지 짐작하지 못하게 한다
@@ -85,7 +126,7 @@ class AuthService {
         if (account.getFailedCount() > 0) {
             accounts.clearFailures(account.getMemberId());
         }
-        return account.getMemberId();
+        return enter(members.findById(account.getMemberId()).orElseThrow(), cmd.pin());
     }
 
     private static DomainException wrong() {

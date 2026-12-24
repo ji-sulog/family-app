@@ -3,6 +3,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { Lock } from '../components/Lock';
 import { ToastProvider } from '../components/Toast';
 import { LoadState } from '../components/ui';
 import { fonts } from '../fonts';
@@ -41,7 +42,8 @@ export default function RootLayout() {
 
 /** 로그인했는지에 따라 갈 수 있는 화면이 나뉜다. 진짜 권한 확인은 서버가 한다. */
 function Screens() {
-  const { status, error, refresh } = useSession();
+  const { status, me, error, refresh } = useSession();
+  const locked = status === 'locked';
   if (status === 'loading') {
     return <ActivityIndicator accessibilityLabel="불러오는 중" color={colors.ink} style={styles.center} />;
   }
@@ -50,17 +52,25 @@ function Screens() {
       <View style={[styles.center, { padding: 24 }]}><LoadState loaded={false} error={error} onRetry={refresh} /></View>
     );
   }
+  if (locked && !me) return <Lock />;
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background }, title: '우리 집 살림' }}>
-      <Stack.Protected guard={status === 'ready'} redirectTo="login">
-        <Stack.Screen name="(app)" />
-      </Stack.Protected>
-      <Stack.Protected guard={status === 'guest'} redirectTo="(app)">
-        <Stack.Screen name="login" />
-        <Stack.Screen name="start" />
-        <Stack.Screen name="join" />
-      </Stack.Protected>
-    </Stack>
+    <>
+      {locked && <Lock />}
+      {/* 잠겨도 화면을 없애지 않고 숨긴다. 쓰던 글이 남아 있어야 한다. */}
+      <View style={locked ? { display: 'none' } : { flex: 1 }}>
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background }, title: '우리 집 살림' }}>
+          <Stack.Protected guard={status === 'ready' || locked} redirectTo="login">
+            <Stack.Screen name="(app)" />
+          </Stack.Protected>
+          <Stack.Protected guard={status === 'guest'} redirectTo="(app)">
+            <Stack.Screen name="login" />
+            <Stack.Screen name="start" />
+          </Stack.Protected>
+          {/* 초대 링크는 다른 사람으로 로그인된 기기에서도 열려야 한다 */}
+          <Stack.Screen name="join" />
+        </Stack>
+      </View>
+    </>
   );
 }
 

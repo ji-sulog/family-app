@@ -6,6 +6,8 @@ import java.time.LocalDate;
 import com.family.app.common.DomainException;
 import com.family.app.common.DomainException.Kind;
 
+import org.hibernate.annotations.DynamicUpdate;
+
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -13,7 +15,9 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 
+/** 바꾼 칸만 저장한다. 공개 범위를 바꾸는 동안 다른 요청이 올린 loginVersion을 옛 값으로 덮지 않는다. */
 @Entity
+@DynamicUpdate
 public class Member {
 
     @Id
@@ -27,8 +31,9 @@ public class Member {
     /** 부모는 null이다. */
     @Enumerated(EnumType.STRING)
     private Visibility visibility;
-    /** 부모가 등록만 해두고 아직 가입하지 않았으면 null이다. */
+    /** 마지막으로 초대 링크로 들어온 때(가족을 만든 부모는 만든 때). 아직 들어온 적이 없으면 null이다. */
     private Instant joinedAt;
+    private int loginVersion;
 
     protected Member() {
     }
@@ -51,9 +56,6 @@ public class Member {
     }
 
     public void join(Instant now) {
-        if (hasJoined()) {
-            throw new DomainException(Kind.CONFLICT, "이미 가입한 가족이에요.");
-        }
         this.joinedAt = now;
     }
 
@@ -100,6 +102,14 @@ public class Member {
 
     public String getName() {
         return name;
+    }
+
+    public Instant getJoinedAt() {
+        return joinedAt;
+    }
+
+    public int getLoginVersion() {
+        return loginVersion;
     }
 
     public LocalDate getBirthDate() {

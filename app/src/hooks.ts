@@ -1,5 +1,6 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useSession } from './session';
 
 /** 화면이 열릴 때와 다시 돌아왔을 때 불러오고, reload로 다시 부른다. 늦게 도착한 이전 응답은 버린다. */
 export function useLoad<T>(load: () => Promise<T>) {
@@ -7,6 +8,7 @@ export function useLoad<T>(load: () => Promise<T>) {
   const [error, setError] = useState<string>();
   const loadRef = useRef(load);
   loadRef.current = load;
+  const locked = useSession().status === 'locked';
   const latest = useRef(0);
   const loading = useRef(false);
 
@@ -26,13 +28,14 @@ export function useLoad<T>(load: () => Promise<T>) {
     }
   }, []);
 
-  // 로그인 직후의 첫 화면에는 포커스 이벤트가 오지 않아, 열릴 때는 따로 부른다
+  // 로그인 직후의 첫 화면에는 포커스 이벤트가 오지 않아, 열릴 때는 따로 부른다. 잠금을 풀었을 때도 다시 부른다.
   useEffect(() => {
+    if (locked) return;
     void reload();
     return () => {
       latest.current++;
     };
-  }, [reload]);
+  }, [reload, locked]);
   useFocusEffect(useCallback(() => {
     if (!loading.current) void reload();
   }, [reload]));

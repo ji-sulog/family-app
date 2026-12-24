@@ -4,6 +4,8 @@ import java.util.List;
 
 import com.family.app.common.DomainException;
 import com.family.app.common.DomainException.Kind;
+import com.family.app.member.LoginMember;
+import com.family.app.member.Member;
 import com.family.app.member.MemberRepository;
 import com.family.app.member.Role;
 
@@ -45,8 +47,8 @@ class LocalLoginController {
     @PostMapping("/api/local/login/{memberId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void login(@PathVariable Long memberId, HttpServletRequest req, HttpServletResponse res) {
-        members.findById(memberId).filter(m -> m.getFamilyId() == SAMPLE_FAMILY)
+        Member member = members.findById(memberId).filter(m -> m.getFamilyId() == SAMPLE_FAMILY)
                 .orElseThrow(() -> new DomainException(Kind.NOT_FOUND, "예시 가족을 찾을 수 없어요."));
-        session.start(memberId, req, res);
+        session.start(new LoginMember(memberId, member.getLoginVersion(), false), req, res);
     }
 }

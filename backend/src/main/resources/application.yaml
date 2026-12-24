@@ -10,7 +10,7 @@ spring:
     properties:
       hibernate.default_batch_fetch_size: 100
   session:
-    timeout: 30d
+    timeout: 180d              # 이만큼 안 쓰면 로그아웃된다
     jdbc:
       initialize-schema: never # 세션 테이블도 Flyway가 만든다
 server:
@@ -20,4 +20,4 @@ server:
         http-only: true        # 화면의 스크립트가 세션을 읽지 못한다
         same-site: lax         # 다른 사이트가 보낸 POST에는 쿠키가 붙지 않는다 (CSRF 방어)
         secure: true
-        max-age: 30d
+        max-age: 400d          # 브라우저가 허용하는 가장 긴 기간

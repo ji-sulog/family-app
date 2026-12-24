@@ -1,8 +1,9 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { api, ApiError, type Me, setOnExpired } from './api';
+import { api, ApiError, type Me, setOnStopped } from './api';
 
 type Session = {
-  status: 'loading' | 'guest' | 'ready' | 'error';
+  /** locked: 로그인은 되어 있지만 숫자 4자리를 넣어야 한다. */
+  status: 'loading' | 'guest' | 'locked' | 'ready' | 'error';
   me: Me | null;
   error?: string;
   /** 로그인하거나 로그아웃한 뒤 내가 누구인지 다시 읽는다. */
@@ -18,13 +19,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     try {
       setState({ status: 'ready', me: await api.me() });
     } catch (e) {
-      const guest = e instanceof ApiError && e.status === 401;
-      setState({ status: guest ? 'guest' : 'error', me: null, error: (e as Error).message });
+      const code = e instanceof ApiError ? e.status : 0;
+      if (code === 423) return; // 아래의 setOnStopped가 이미 잠갔다
+      setState({ status: code === 401 ? 'guest' : 'error', me: null, error: (e as Error).message });
     }
   }, []);
 
   useEffect(() => {
-    setOnExpired(() => setState({ status: 'guest', me: null }));
+    // 잠겼을 때는 누구였는지 남겨둔다. 쓰던 화면을 가려두었다가 그대로 다시 보여준다.
+    setOnStopped((status) => setState((now) => ({ status, me: status === 'locked' ? now.me : null })));
     void refresh();
   }, [refresh]);
 
