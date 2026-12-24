@@ -1,12 +1,14 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
-import { api, type FamilyRequest } from './api';
+import { api, type FamilyRequest, type Member } from './api';
 import { useToast } from './components/Toast';
 import { josa } from './format';
-import { useMe } from './session';
+import { useMe, useSession } from './session';
 
 type Requests = {
   data?: FamilyRequest[];
+  family?: Member[];
+  setFamily: (family: Member[]) => void;
   error?: string;
   reload: () => Promise<void>;
   /** 내가 결정할 차례인 요청 */
@@ -26,12 +28,28 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
   const me = useMe();
   const toast = useToast();
   const [data, setData] = useState<FamilyRequest[]>();
+  const [family, setFamilyState] = useState<Member[]>();
+  const locked = useSession().status === 'locked';
   const [error, setError] = useState<string>();
-  const known = useRef<FamilyRequest[]>(undefined);
+  const known = useRef<{ requests: FamilyRequest[]; family: Member[] }>(undefined);
   const latest = useRef(0);
 
   const isMyTurn = useCallback((r: FamilyRequest) =>
     r.status === 'PENDING' && r.approvers.some((a) => a.memberId === me.id && !a.decision), [me.id]);
+
+  /** 등록하거나 고친 뒤 받은 최신 목록. 그 전에 보낸 요청이 늦게 도착해 덮지 않게 한다. */
+  const setFamily = useCallback((next: Member[]) => {
+    latest.current++;
+    if (known.current) known.current.family = next;
+    setFamilyState(next);
+  }, []);
+
+  const announceJoined = useCallback((before: Member[], after: Member[]) => {
+    for (const m of after) {
+      const old = before.find((b) => b.id === m.id);
+      if (old && m.joinedAt && m.joinedAt !== old.joinedAt && m.id !== me.id) toast(`${josa(m.name, '이', '가')} 들어왔어요!`, 'yay');
+    }
+  }, [me.id, toast]);
 
   const announce = useCallback((before: FamilyRequest[], after: FamilyRequest[]) => {
     for (const r of after) {
@@ -47,18 +65,23 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
   const reload = useCallback(async () => {
     const call = ++latest.current;
     try {
-      const next = await api.requests();
+      const [next, nextFamily] = await Promise.all([api.requests(), api.members()]);
       if (call !== latest.current) return;
-      if (known.current) announce(known.current, next);
-      known.current = next;
+      if (known.current) {
+        announceJoined(known.current.family, nextFamily);
+        announce(known.current.requests, next);
+      }
+      known.current = { requests: next, family: nextFamily };
       setData(next);
+      setFamilyState(nextFamily);
       setError(undefined);
     } catch (e) {
       if (call === latest.current) setError((e as Error).message);
     }
-  }, [announce]);
+  }, [announce, announceJoined]);
 
   useEffect(() => {
+    if (locked) return;
     void reload();
     const timer = setInterval(() => {
       if (AppState.currentState === 'active') void reload();
@@ -71,10 +94,12 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
       clearInterval(timer);
       appState.remove();
     };
-  }, [reload]);
+  }, [reload, locked]);
 
   const value = useMemo(() => ({
     data,
+    family,
+    setFamily,
     error,
     reload,
     isMyTurn,
@@ -82,7 +107,7 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
     waiting: data?.filter((r) => r.requesterId === me.id && r.status === 'PENDING') ?? [],
     canRetry: (r: FamilyRequest) =>
       r.requesterId === me.id && r.status === 'REJECTED' && !data?.some((next) => next.previousRequestId === r.id),
-  }), [data, error, reload, isMyTurn, me.id]);
+  }), [data, family, setFamily, error, reload, isMyTurn, me.id]);
 
   return <RequestsContext.Provider value={value}>{children}</RequestsContext.Provider>;
 }

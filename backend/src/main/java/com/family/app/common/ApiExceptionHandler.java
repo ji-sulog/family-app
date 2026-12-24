@@ -24,6 +24,7 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             case NOT_FOUND -> HttpStatus.NOT_FOUND;
             case CONFLICT -> HttpStatus.CONFLICT;
             case TOO_MANY -> HttpStatus.TOO_MANY_REQUESTS;
+            case LOCKED -> HttpStatus.LOCKED;
         };
         return ProblemDetail.forStatusAndDetail(status, e.getMessage());
     }

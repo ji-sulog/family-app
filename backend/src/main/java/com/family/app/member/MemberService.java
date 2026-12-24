@@ -1,6 +1,7 @@
 package com.family.app.member;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -14,8 +15,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 class MemberService {
 
-    /** 공개 범위는 부모에게만 알려준다. 그 밖에는 null이다. */
-    record MemberView(Long id, String name, Role role, boolean joined,
+    /** 들어온 때와 자녀의 공개 범위는 부모에게만 알려준다. 그 밖에는 null이다. */
+    record MemberView(Long id, String name, Role role, boolean joined, Instant joinedAt,
             Visibility visibility, Visibility recommendedVisibility) {
     }
 
@@ -37,9 +38,10 @@ class MemberService {
         int year = LocalDate.now(clock).getYear();
         return members.findByFamilyIdOrderById(me.getFamilyId()).stream()
                 .map(m -> me.isParent() && !m.isParent()
-                        ? new MemberView(m.getId(), m.getName(), m.getRole(), m.hasJoined(), m.getVisibility(),
+                        ? new MemberView(m.getId(), m.getName(), m.getRole(), m.hasJoined(), m.getJoinedAt(), m.getVisibility(),
                                 Visibility.recommendedFor(m.getBirthDate(), year))
-                        : new MemberView(m.getId(), m.getName(), m.getRole(), m.hasJoined(), null, null))
+                        : new MemberView(m.getId(), m.getName(), m.getRole(), m.hasJoined(),
+                                me.isParent() ? m.getJoinedAt() : null, null, null))
                 .toList();
     }
 
@@ -49,7 +51,7 @@ class MemberService {
                 families.findById(me.getFamilyId()).orElseThrow().getName());
     }
 
-    /** 결재 시스템에서 관리자가 기안자를 등록해주는 것과 같다. 가입은 초대 코드로 본인이 한다. */
+    /** 결재 시스템에서 관리자가 기안자를 등록해주는 것과 같다. 들어오는 것은 초대 링크로 본인이 한다. */
     @Transactional
     void register(Member me, MemberRegister cmd) {
         me.requireParent("가족은 부모만 등록할 수 있어요.");

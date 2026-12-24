@@ -2,7 +2,8 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { api } from '../api';
-import { Button, ErrorText, Field, Screen, Section } from '../components/ui';
+import { PinField, validPin } from '../components/PinField';
+import { Button, ErrorText, Field, Screen, Section, Sub } from '../components/ui';
 import { useSubmit } from '../hooks';
 import { useSession } from '../session';
 
@@ -11,10 +12,11 @@ export default function Login() {
   const { refresh } = useSession();
   const [loginId, setLoginId] = useState('');
   const [password, setPassword] = useState('');
+  const [pin, setPin] = useState('');
   const { busy, error, submit } = useSubmit();
 
   const login = () => submit(async () => {
-    await api.login({ loginId, password });
+    await api.login({ loginId, password, pin });
     await refresh();
   });
 
@@ -24,14 +26,14 @@ export default function Login() {
         <Field label="아이디" value={loginId} onChangeText={setLoginId} autoCapitalize="none" autoCorrect={false}
           autoComplete="username" textContentType="username" maxLength={20} />
         <Field label="비밀번호" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none"
-          autoComplete="current-password" textContentType="password" maxLength={64} returnKeyType="go"
-          onSubmitEditing={() => { if (loginId && password) void login(); }} />
+          autoComplete="current-password" textContentType="password" maxLength={64} />
+        {!!loginId && !!password && <PinField isNew value={pin} onChange={setPin} />}
         <ErrorText>{error}</ErrorText>
-        <Button label="로그인" onPress={login} busy={busy} disabled={!loginId.trim() || !password} />
+        <Button label="로그인" onPress={login} busy={busy} disabled={!loginId.trim() || !password || !validPin(pin)} />
       </View>
       <Section title="처음이에요">
         <Button kind="plain" icon="home-outline" label="부모예요, 가족을 만들래요" onPress={() => router.push('/start')} />
-        <Button kind="plain" icon="key-outline" label="초대 코드를 받았어요" onPress={() => router.push('/join')} />
+        <Sub>초대받았다면 가족이 보내준 링크를 눌러주세요. 기기를 바꿨거나 번호를 잊었을 때도 새 링크를 부탁하면 돼요.</Sub>
       </Section>
     </Screen>
   );

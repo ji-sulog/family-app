@@ -1,13 +1,14 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, Share, StyleSheet, type TextStyle, View } from 'react-native';
 import { api, type Invitation, type Member, type Visibility } from '../../../api';
 import { Avatar } from '../../../components/Avatar';
 import { Dojangi } from '../../../components/Dojangi';
 import { useToast } from '../../../components/Toast';
-import { Button, Card, Chip, ErrorText, Label, LoadState, Row, Screen, Section, Sub } from '../../../components/ui';
-import { dateTime } from '../../../format';
-import { useLoad, useSubmit } from '../../../hooks';
+import { Button, Card, Chip, ErrorText, Label, LoadState, Row, Screen, Section, Sub, TextLink } from '../../../components/ui';
+import { dateTime, josa } from '../../../format';
+import { useSubmit } from '../../../hooks';
+import { useRequests } from '../../../requests';
 import { useMe, useSession } from '../../../session';
 import { colors } from '../../../theme';
 import { Text } from '../../../components/Text';
@@ -17,11 +18,13 @@ const OPTIONS: { value: Visibility; label: string }[] = [
   { value: 'FULL', label: '전체 공개' },
 ];
 
+const WEB_URL = process.env.EXPO_PUBLIC_WEB_URL ?? (Platform.OS === 'web' ? window.location.origin : 'http://localhost:8081');
+
 export default function FamilyScreen() {
   const router = useRouter();
   const me = useMe();
   const { refresh } = useSession();
-  const { data, error, reload, setData } = useLoad(api.members);
+  const { family: data, setFamily, error, reload } = useRequests();
   const logout = useSubmit();
 
   return (
@@ -29,7 +32,7 @@ export default function FamilyScreen() {
       <LoadState loaded={!!data} error={error} onRetry={reload} />
       {data && (
         <Section title={`가족 ${data.length}명`}>
-          {data.map((m) => <MemberCard key={m.id} member={m} isMe={m.id === me.id} canManage={me.isParent} onChange={setData} />)}
+          {data.map((m) => <MemberCard key={m.id} member={m} isMe={m.id === me.id} canManage={me.isParent} onChange={setFamily} />)}
           {me.isParent && <Button kind="plain" icon="person-add-outline" label="가족 등록하기" onPress={() => router.push('/new/member')} />}
         </Section>
       )}
@@ -49,14 +52,31 @@ function MemberCard({ member: m, isMe, canManage, onChange }: {
   onChange: (members: Member[]) => void;
 }) {
   const toast = useToast();
+  const { familyName } = useMe();
   const { busy, error, submit } = useSubmit();
-  const [invitation, setInvitation] = useState<Invitation>();
-  const [removing, setRemoving] = useState(false);
+  const [invitation, setInvitation] = useState<Invitation & { madeWhen: string | null }>();
+  const [confirming, setConfirming] = useState<'remove' | 'relink'>();
+  const link = invitation && `${WEB_URL}/join#${invitation.token}`;
 
   const change = (visibility: Visibility) => submit(async () => {
     onChange(await api.changeVisibility(m.id, visibility));
     toast(`${m.name}에게 보이는 범위를 바꿨어요`);
   });
+
+  const makeLink = () => submit(async () => {
+    setInvitation({ ...await api.invite(m.id), madeWhen: m.joinedAt });
+    setConfirming(undefined);
+  });
+
+  const send = async () => {
+    const message = `${m.name}만 쓸 수 있는 ${familyName} 초대 링크예요.\n${link}`;
+    if (Platform.OS !== 'web' || typeof navigator.share === 'function') {
+      await Share.share({ message }).catch(() => {}); // 보내지 않고 닫은 것도 오류로 온다
+      return;
+    }
+    const copied = await navigator.clipboard?.writeText(message).then(() => true, () => false);
+    toast(copied ? '복사했어요. 메신저에 붙여넣어 보내주세요' : '위의 링크를 길게 눌러 복사해주세요');
+  };
 
   return (
     <Card>
@@ -64,7 +84,7 @@ function MemberCard({ member: m, isMe, canManage, onChange }: {
         <Avatar id={m.id} name={m.name} joined={m.joined} />
         <View style={{ flex: 1 }}>
           <Text style={styles.name}>{m.name}{isMe ? ' (나)' : ''}</Text>
-          <Sub>{m.role === 'PARENT' ? '부모' : '자녀'}{m.joined ? '' : ' · 아직 들어오지 않았어요'}</Sub>
+          <Sub>{m.role === 'PARENT' ? '부모' : '자녀'}{!m.joined ? ' · 아직 들어오지 않았어요' : m.joinedAt && !isMe ? ` · ${dateTime(m.joinedAt)}에 들어옴` : ''}</Sub>
         </View>
       </View>
 
@@ -84,22 +104,30 @@ function MemberCard({ member: m, isMe, canManage, onChange }: {
         </View>
       )}
 
-      {canManage && !m.joined && (invitation ? (
+      {canManage && !isMe && (link && invitation.madeWhen === m.joinedAt ? (
         <View style={styles.invitation}>
           <Dojangi mood="hello" />
-          <Sub>{m.name}에게 이 코드를 알려주세요</Sub>
-          <Text selectable accessibilityLabel={`초대 코드 ${invitation.code.split('').join(' ')}`} style={styles.code}>
-            {invitation.code.slice(0, 4)}-{invitation.code.slice(4)}
-          </Text>
-          <Sub>한 번만 쓸 수 있고 {dateTime(invitation.expiresAt)}까지 돼요. 다시 만들면 이 코드는 못 써요.</Sub>
+          <Text style={styles.name}>{m.name}만 쓸 수 있는 링크예요</Text>
+          <Text selectable style={styles.link}>{link}</Text>
+          <Button icon="paper-plane-outline" label="링크 보내기" grow={false} onPress={send} />
+          <Sub>한 번만 쓸 수 있고 {dateTime(invitation.expiresAt)}까지 돼요. 다른 사람에게 보내지 않게 조심해주세요.</Sub>
+        </View>
+      ) : !m.joined ? (
+        <View style={styles.buttons}>
+          <Button kind="plain" label={confirming ? '정말 지우기' : '등록 지우기'} disabled={busy}
+            onPress={() => (confirming ? void submit(async () => onChange(await api.removeMember(m.id))) : setConfirming('remove'))} />
+          <Button label="초대 링크 만들기" busy={busy} onPress={makeLink} />
+        </View>
+      ) : confirming ? (
+        <View style={{ gap: 10 }}>
+          <Sub>새 링크를 만들면 지금 {josa(m.name, '이', '가')} 쓰는 기기는 모두 로그아웃돼요.</Sub>
+          <View style={styles.buttons}>
+            <Button kind="plain" label="그만두기" disabled={busy} onPress={() => setConfirming(undefined)} />
+            <Button label="새 링크 만들기" busy={busy} onPress={makeLink} />
+          </View>
         </View>
       ) : (
-        <View style={{ flexDirection: 'row', gap: 10 }}>
-          <Button kind="plain" label={removing ? '정말 지우기' : '등록 지우기'} disabled={busy}
-            onPress={() => (removing ? void submit(async () => onChange(await api.removeMember(m.id))) : setRemoving(true))} />
-          <Button label="초대 코드 만들기" busy={busy}
-            onPress={() => submit(async () => setInvitation(await api.invite(m.id)))} />
-        </View>
+        <TextLink label="기기를 바꿨거나 번호를 잊었어요" onPress={() => setConfirming('relink')} />
       ))}
       <ErrorText>{error}</ErrorText>
     </Card>
@@ -109,6 +137,7 @@ function MemberCard({ member: m, isMe, canManage, onChange }: {
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   name: { color: colors.ink, fontSize: 17, fontWeight: '800' },
-  invitation: { gap: 4, alignItems: 'center', backgroundColor: colors.sand, borderRadius: 20, padding: 16 },
-  code: { color: colors.ink, fontSize: 34, lineHeight: 46, fontWeight: '800', letterSpacing: 3 },
+  buttons: { flexDirection: 'row', gap: 10 },
+  invitation: { gap: 8, alignItems: 'center', backgroundColor: colors.sand, borderRadius: 20, padding: 16 },
+  link: { color: colors.sub, fontSize: 14, lineHeight: 21, textAlign: 'center', wordBreak: 'break-all' } as TextStyle,
 });

@@ -12,12 +12,14 @@ import jakarta.persistence.LockModeType;
 
 interface InvitationRepository extends JpaRepository<Invitation, Long> {
 
-    /** 같은 코드로 동시에 가입하면 뒤에 온 쪽은 기다렸다가 이미 지워진 코드를 보게 된다. */
+    Optional<Invitation> findByCodeHash(String codeHash);
+
+    /** 같은 링크로 동시에 시작하면 뒤에 온 쪽은 기다렸다가 이미 지워진 링크를 보게 된다. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select i from Invitation i where i.codeHash = :codeHash")
     Optional<Invitation> findByCodeHashForUpdate(String codeHash);
 
-    /** 다시 만들면 이전 코드는 못 쓰게 된다. */
+    /** 다시 만들면 이전 링크는 못 쓰게 된다. */
     @Modifying
     @Query(nativeQuery = true, value = """
             INSERT INTO invitation (member_id, code_hash, expires_at) VALUES (:memberId, :codeHash, :expiresAt)

@@ -5,6 +5,7 @@ import { api, type Member } from '../../../api';
 import { useToast } from '../../../components/Toast';
 import { Button, Chip, ErrorText, Field, Label, Row, Screen } from '../../../components/ui';
 import { useSubmit } from '../../../hooks';
+import { useRequests } from '../../../requests';
 
 /** 숫자 8자리를 날짜로. 2월 30일처럼 없는 날이면 null */
 function toDate(text: string) {
@@ -16,6 +17,7 @@ function toDate(text: string) {
 export default function NewMember() {
   const router = useRouter();
   const toast = useToast();
+  const { setFamily } = useRequests();
   const [role, setRole] = useState<Member['role']>('CHILD');
   const [name, setName] = useState('');
   const [birth, setBirth] = useState('');
@@ -23,13 +25,13 @@ export default function NewMember() {
   const birthDate = toDate(birth);
 
   const save = () => submit(async () => {
-    await api.registerMember({ name: name.trim(), role, birthDate: role === 'CHILD' ? birthDate : null });
-    toast('등록했어요. 이제 초대 코드를 만들어주세요');
+    setFamily(await api.registerMember({ name: name.trim(), role, birthDate: role === 'CHILD' ? birthDate : null }));
+    toast('등록했어요. 이제 초대 링크를 보내주세요');
     router.dismissTo('/family');
   });
 
   return (
-    <Screen title="가족 등록하기" sub="등록한 뒤 초대 코드를 알려주면 각자 가입할 수 있어요." back="/family"
+    <Screen title="가족 등록하기" sub="등록한 뒤 그 사람만 쓸 수 있는 초대 링크를 보내요." back="/family"
       footer={<Button label="등록하기" onPress={save} busy={busy} disabled={!name.trim() || (role === 'CHILD' && !birthDate)} />}>
       <View style={{ gap: 10 }}>
         <Label>누구예요?</Label>
