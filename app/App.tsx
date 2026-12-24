@@ -45,10 +45,12 @@ function Home({ memberId, onSwitch }: { memberId: number; onSwitch: (id: number)
   }
   return (
     <SessionContext.Provider value={{ me, family, api }}>
-      <View style={styles.switcher}>
-        <Label>개발용: 누구로 볼까요?</Label>
-        <Row>{family.map((m) => <Chip key={m.id} label={m.name} selected={m.id === me.id} onPress={() => onSwitch(m.id)} />)}</Row>
-      </View>
+      {__DEV__ && (
+        <View style={styles.switcher}>
+          <Label>개발용: 누구로 볼까요?</Label>
+          <Row>{family.map((m) => <Chip key={m.id} label={m.name} selected={m.id === me.id} onPress={() => onSwitch(m.id)} />)}</Row>
+        </View>
+      )}
       <Screens />
     </SessionContext.Provider>
   );
