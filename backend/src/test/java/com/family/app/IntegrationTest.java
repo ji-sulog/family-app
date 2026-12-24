@@ -1,6 +1,7 @@
 package com.family.app;
 
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
@@ -10,6 +11,7 @@ import java.util.concurrent.TimeUnit;
 
 import com.family.app.member.Member;
 import com.family.app.member.MemberRepository;
+import com.family.app.request.AgendaSubmit;
 import com.family.app.request.AllowanceSubmit;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -51,6 +53,10 @@ public abstract class IntegrationTest {
 
     protected static AllowanceSubmit allowance(UUID key) {
         return new AllowanceSubmit(key, 3_000L, "미술 준비물", null, null);
+    }
+
+    protected static AgendaSubmit agenda(UUID key, Long... approverIds) {
+        return new AgendaSubmit(key, "방학에 할머니 댁 가기", "일주일 다녀오자", Set.of(approverIds), null);
     }
 
     protected int count(String table) {

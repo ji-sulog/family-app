@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { createApi, type FamilyRequest } from './src/api';
 import { AllowanceForm } from './src/screens/AllowanceForm';
+import { AgendaForm } from './src/screens/AgendaForm';
 import { RequestList } from './src/screens/RequestList';
 import { SessionContext, useLoad, useSession } from './src/session';
 import { Button, Chip, colors, ErrorText, Label, Row, Sub } from './src/ui';
@@ -48,7 +49,7 @@ function Home({ memberId, onSwitch }: { memberId: number; onSwitch: (id: number)
   );
 }
 
-type Screen = { name: 'requests' } | { name: 'allowance'; previous?: FamilyRequest };
+type Screen = { name: 'requests' } | { name: 'allowance' | 'agenda'; previous?: FamilyRequest };
 
 function Screens() {
   const { me } = useSession();
@@ -59,12 +60,18 @@ function Screens() {
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       {screen.name === 'requests' && (
         <>
-          {me.role === 'CHILD' && <Button label="용돈 요청하기" onPress={() => setScreen({ name: 'allowance' })} />}
-          <RequestList onRetry={(previous) => setScreen({ name: 'allowance', previous })} />
+          <Row>
+            {me.role === 'CHILD' && <Button label="용돈 요청하기" onPress={() => setScreen({ name: 'allowance' })} />}
+            <Button label="의제 올리기" onPress={() => setScreen({ name: 'agenda' })} />
+          </Row>
+          <RequestList onRetry={(previous) => setScreen({ name: previous.type === 'AGENDA' ? 'agenda' : 'allowance', previous })} />
         </>
       )}
       {screen.name === 'allowance' && (
         <AllowanceForm previous={screen.previous} onDone={goRequests} onCancel={goRequests} />
+      )}
+      {screen.name === 'agenda' && (
+        <AgendaForm previous={screen.previous} onDone={goRequests} onCancel={goRequests} />
       )}
     </ScrollView>
   );

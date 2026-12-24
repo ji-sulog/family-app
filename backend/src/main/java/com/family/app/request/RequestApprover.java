@@ -55,6 +55,10 @@ public class RequestApprover {
         this.decidedAt = now;
     }
 
+    boolean hasApproved() {
+        return decision == Decision.APPROVED;
+    }
+
     boolean isFor(Member other) {
         return member.getId().equals(other.getId());
     }
