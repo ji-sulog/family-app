@@ -24,3 +24,25 @@ export function dateTime(iso: string) {
   const d = new Date(iso);
   return `${d.getMonth() + 1}월 ${d.getDate()}일 ${d.getHours()}:${pad(d.getMinutes())}`;
 }
+
+/** "방금", "5분 전", "어제"처럼 짧게. 오래된 것은 날짜로 적는다. */
+export function ago(iso: string) {
+  const minutes = Math.floor((Date.now() - new Date(iso).getTime()) / 60_000);
+  if (minutes < 1) return '방금';
+  if (minutes < 60) return `${minutes}분 전`;
+  if (minutes < 60 * 24) return `${Math.floor(minutes / 60)}시간 전`;
+  const d = new Date(iso);
+  return `${d.getMonth() + 1}월 ${d.getDate()}일`;
+}
+
+/** 도장에 찍는 날짜. 예: 12.24 */
+export function stampDate(iso: string) {
+  const d = new Date(iso);
+  return `${d.getMonth() + 1}.${pad(d.getDate())}`;
+}
+
+/** 이름 뒤에 붙는 조사. 받침이 있으면 앞의 것, 없으면 뒤의 것. 예: josa('민준', '이', '가') */
+export function josa(name: string, withFinal: string, withoutFinal: string) {
+  const code = name.charCodeAt(name.length - 1) - 0xac00;
+  return name + (code >= 0 && code <= 11171 && code % 28 > 0 ? withFinal : withoutFinal);
+}

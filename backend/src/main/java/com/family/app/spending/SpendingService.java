@@ -48,9 +48,7 @@ class SpendingService {
     @Transactional
     void update(Member me, YearMonth month, SpendingUpdate update) {
         requireSupported(month);
-        if (!me.isParent()) {
-            throw new DomainException(Kind.FORBIDDEN, "살림은 부모만 적을 수 있어요.");
-        }
+        me.requireParent("살림은 부모만 적을 수 있어요.");
         Set<Long> children = children(me).stream().map(Member::getId).collect(Collectors.toSet());
         if (!children.containsAll(update.regularAllowances().keySet())) {
             throw new DomainException(Kind.INVALID, "우리 집 자녀에게만 용돈을 적을 수 있어요.");

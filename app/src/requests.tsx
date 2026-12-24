@@ -1,0 +1,93 @@
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState } from 'react-native';
+import { api, type FamilyRequest } from './api';
+import { useToast } from './components/Toast';
+import { josa } from './format';
+import { useMe } from './session';
+
+type Requests = {
+  data?: FamilyRequest[];
+  error?: string;
+  reload: () => Promise<void>;
+  /** 내가 결정할 차례인 요청 */
+  mine: FamilyRequest[];
+  /** 내가 올렸고 아직 기다리는 요청 */
+  waiting: FamilyRequest[];
+  isMyTurn: (r: FamilyRequest) => boolean;
+  /** 반려됐고 아직 다시 올리지 않은 내 요청 */
+  canRetry: (r: FamilyRequest) => boolean;
+};
+
+const POLL_MS = 15_000;
+const RequestsContext = createContext<Requests | null>(null);
+
+/** 홈, 요청함, 탭의 숫자, 상세가 같은 목록을 본다. shortcut: 푸시 알림이 없어 15초마다 확인한다. 푸시를 붙이면 없앤다. */
+export function RequestsProvider({ children }: { children: ReactNode }) {
+  const me = useMe();
+  const toast = useToast();
+  const [data, setData] = useState<FamilyRequest[]>();
+  const [error, setError] = useState<string>();
+  const known = useRef<FamilyRequest[]>(undefined);
+  const latest = useRef(0);
+
+  const isMyTurn = useCallback((r: FamilyRequest) =>
+    r.status === 'PENDING' && r.approvers.some((a) => a.memberId === me.id && !a.decision), [me.id]);
+
+  const announce = useCallback((before: FamilyRequest[], after: FamilyRequest[]) => {
+    for (const r of after) {
+      const old = before.find((b) => b.id === r.id);
+      if (!old && isMyTurn(r)) toast(`${josa(r.requesterName, '이', '가')} 새 요청을 올렸어요`);
+      if (old?.status === 'PENDING' && r.status !== 'PENDING' && r.requesterId === me.id) {
+        toast(r.status === 'APPROVED' ? `${r.title}, 승인됐어요` : `${r.title}, 반려됐어요`);
+      }
+    }
+  }, [isMyTurn, me.id, toast]);
+
+  const reload = useCallback(async () => {
+    const call = ++latest.current;
+    try {
+      const next = await api.requests();
+      if (call !== latest.current) return;
+      if (known.current) announce(known.current, next);
+      known.current = next;
+      setData(next);
+      setError(undefined);
+    } catch (e) {
+      if (call === latest.current) setError((e as Error).message);
+    }
+  }, [announce]);
+
+  useEffect(() => {
+    void reload();
+    const timer = setInterval(() => {
+      if (AppState.currentState === 'active') void reload();
+    }, POLL_MS);
+    const appState = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void reload();
+    });
+    return () => {
+      latest.current++;
+      clearInterval(timer);
+      appState.remove();
+    };
+  }, [reload]);
+
+  const value = useMemo(() => ({
+    data,
+    error,
+    reload,
+    isMyTurn,
+    mine: data?.filter(isMyTurn) ?? [],
+    waiting: data?.filter((r) => r.requesterId === me.id && r.status === 'PENDING') ?? [],
+    canRetry: (r: FamilyRequest) =>
+      r.requesterId === me.id && r.status === 'REJECTED' && !data?.some((next) => next.previousRequestId === r.id),
+  }), [data, error, reload, isMyTurn, me.id]);
+
+  return <RequestsContext.Provider value={value}>{children}</RequestsContext.Provider>;
+}
+
+export function useRequests(): Requests {
+  const requests = useContext(RequestsContext);
+  if (!requests) throw new Error('RequestsProvider가 없다');
+  return requests;
+}

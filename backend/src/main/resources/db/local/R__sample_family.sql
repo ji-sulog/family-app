@@ -9,3 +9,10 @@ INSERT INTO member (id, family_id, role, name, birth_date, visibility) VALUES
   (4, 1, 'CHILD',  '서연', DATE '2016-09-01', 'SHARED_ONLY'),
   (5, 2, 'PARENT', '옆집 엄마', NULL, NULL)
 ON CONFLICT (id) DO NOTHING;
+
+-- 예시 가족은 모두 가입한 것으로 본다. 비밀번호가 없어 개발용 전환 버튼으로만 들어갈 수 있다.
+UPDATE member SET joined_at = now() WHERE id <= 5 AND joined_at IS NULL;
+
+-- 번호를 직접 넣었으므로 새로 가입하는 가족의 번호가 겹치지 않게 맞춘다.
+SELECT setval(pg_get_serial_sequence('family', 'id'), (SELECT max(id) FROM family));
+SELECT setval(pg_get_serial_sequence('member', 'id'), (SELECT max(id) FROM member));

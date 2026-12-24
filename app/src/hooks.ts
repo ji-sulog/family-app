@@ -1,26 +1,18 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import type { Api, Member } from './api';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
-export type Session = { me: Member; family: Member[]; api: Api };
-
-export const SessionContext = createContext<Session | null>(null);
-
-export function useSession(): Session {
-  const session = useContext(SessionContext);
-  if (!session) throw new Error('SessionContext가 없다');
-  return session;
-}
-
-/** 화면이 열릴 때 불러오고, reload로 다시 부른다. 늦게 도착한 이전 응답은 버린다. */
+/** 화면이 열릴 때와 다시 돌아왔을 때 불러오고, reload로 다시 부른다. 늦게 도착한 이전 응답은 버린다. */
 export function useLoad<T>(load: () => Promise<T>) {
   const [data, setData] = useState<T>();
   const [error, setError] = useState<string>();
   const loadRef = useRef(load);
   loadRef.current = load;
   const latest = useRef(0);
+  const loading = useRef(false);
 
   const reload = useCallback(async () => {
     const call = ++latest.current;
+    loading.current = true;
     try {
       const result = await loadRef.current();
       if (call === latest.current) {
@@ -29,17 +21,23 @@ export function useLoad<T>(load: () => Promise<T>) {
       }
     } catch (e) {
       if (call === latest.current) setError((e as Error).message);
+    } finally {
+      if (call === latest.current) loading.current = false;
     }
   }, []);
 
+  // 로그인 직후의 첫 화면에는 포커스 이벤트가 오지 않아, 열릴 때는 따로 부른다
   useEffect(() => {
     void reload();
     return () => {
       latest.current++;
     };
   }, [reload]);
+  useFocusEffect(useCallback(() => {
+    if (!loading.current) void reload();
+  }, [reload]));
 
-  return { data, error, reload };
+  return { data, error, reload, setData };
 }
 
 /** 버튼 하나의 전송 상태. 보내는 동안 busy라 두 번 눌리지 않는다. */

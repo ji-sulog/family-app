@@ -1,5 +1,11 @@
+app:
+  allowed-origins: http://localhost:8081
 server:
-  address: 127.0.0.1           # 임시 헤더로만 사용자를 구분하므로 이 PC에서만 접속하게 한다
+  address: 127.0.0.1           # 비밀번호 없이 들어가는 개발용 전환이 있으므로 이 PC에서만 접속하게 한다
+  servlet:
+    session:
+      cookie:
+        secure: false          # 로컬은 https가 아니다
 spring:
   datasource:
     url: jdbc:postgresql://localhost:5433/family
