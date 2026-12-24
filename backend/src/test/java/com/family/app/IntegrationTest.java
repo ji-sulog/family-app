@@ -44,7 +44,7 @@ public abstract class IntegrationTest {
 
     @BeforeEach
     void clean() {
-        jdbc.execute("TRUNCATE family_request, allowance_entry CASCADE");
+        jdbc.execute("TRUNCATE family_request, allowance_entry, family_expense CASCADE");
     }
 
     protected Member member(long id) {
@@ -69,6 +69,11 @@ public abstract class IntegrationTest {
 
     protected MvcTestResult post(long memberId, String uri, String json) {
         return mvc.post().uri(uri).header("X-Member-Id", memberId)
+                .contentType(MediaType.APPLICATION_JSON).content(json).exchange();
+    }
+
+    protected MvcTestResult put(long memberId, String uri, String json) {
+        return mvc.put().uri(uri).header("X-Member-Id", memberId)
                 .contentType(MediaType.APPLICATION_JSON).content(json).exchange();
     }
 

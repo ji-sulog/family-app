@@ -2,10 +2,13 @@ import { StatusBar } from 'expo-status-bar';
 import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { createApi, type FamilyRequest } from './src/api';
+import { createApi, type FamilyRequest, type Spending } from './src/api';
+import { thisMonth } from './src/format';
 import { AllowanceForm } from './src/screens/AllowanceForm';
 import { AgendaForm } from './src/screens/AgendaForm';
 import { RequestList } from './src/screens/RequestList';
+import { SpendingForm } from './src/screens/SpendingForm';
+import { SpendingScreen } from './src/screens/SpendingScreen';
 import { SessionContext, useLoad, useSession } from './src/session';
 import { Button, Chip, colors, ErrorText, Label, Row, Sub } from './src/ui';
 
@@ -49,15 +52,33 @@ function Home({ memberId, onSwitch }: { memberId: number; onSwitch: (id: number)
   );
 }
 
-type Screen = { name: 'requests' } | { name: 'allowance' | 'agenda'; previous?: FamilyRequest };
+type Screen =
+  | { name: 'requests' | 'spending' }
+  | { name: 'spendingForm'; spending: Spending }
+  | { name: 'allowance' | 'agenda'; previous?: FamilyRequest };
 
 function Screens() {
   const { me } = useSession();
   const [screen, setScreen] = useState<Screen>({ name: 'requests' });
+  const [month, setMonth] = useState(thisMonth);
+  const goSpending = () => setScreen({ name: 'spending' });
   const goRequests = () => setScreen({ name: 'requests' });
 
   return (
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      {(screen.name === 'requests' || screen.name === 'spending') && (
+        <Row>
+          <Chip role="tab" label="요청함" selected={screen.name === 'requests'} onPress={goRequests} />
+          <Chip role="tab" label="우리 집 살림" selected={screen.name === 'spending'} onPress={goSpending} />
+        </Row>
+      )}
+      {screen.name === 'spending' && (
+        <SpendingScreen key={month} month={month} onMonth={setMonth}
+          onEdit={(spending) => setScreen({ name: 'spendingForm', spending })} />
+      )}
+      {screen.name === 'spendingForm' && (
+        <SpendingForm spending={screen.spending} onDone={goSpending} onCancel={goSpending} />
+      )}
       {screen.name === 'requests' && (
         <>
           <Row>
