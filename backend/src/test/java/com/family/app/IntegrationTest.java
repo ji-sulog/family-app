@@ -1,0 +1,89 @@
+package com.family.app;
+
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+
+import com.family.app.member.Member;
+import com.family.app.member.MemberRepository;
+import com.family.app.request.AllowanceSubmit;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
+
+/** 실제 PostgreSQL에서 돌린다. 여러 트랜잭션을 확인해야 하므로 테스트에 @Transactional을 붙이지 않고 매번 비운다. */
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("local")
+@Import(TestcontainersConfiguration.class)
+public abstract class IntegrationTest {
+
+    // db/local의 예시 가족
+    protected static final long MOM = 1, DAD = 2, MINJUN = 3, SEOYEON = 4, NEIGHBOR = 5;
+
+    @Autowired
+    protected JdbcTemplate jdbc;
+    @Autowired
+    protected MockMvcTester mvc;
+    @Autowired
+    private MemberRepository members;
+
+    @BeforeEach
+    void clean() {
+        jdbc.execute("TRUNCATE family_request, allowance_entry CASCADE");
+    }
+
+    protected Member member(long id) {
+        return members.findById(id).orElseThrow();
+    }
+
+    protected static AllowanceSubmit allowance(UUID key) {
+        return new AllowanceSubmit(key, 3_000L, "미술 준비물", null, null);
+    }
+
+    protected int count(String table) {
+        return jdbc.queryForObject("SELECT count(*) FROM " + table, Integer.class);
+    }
+
+    protected MvcTestResult get(long memberId, String uri) {
+        return mvc.get().uri(uri).header("X-Member-Id", memberId).exchange();
+    }
+
+    protected MvcTestResult post(long memberId, String uri, String json) {
+        return mvc.post().uri(uri).header("X-Member-Id", memberId)
+                .contentType(MediaType.APPLICATION_JSON).content(json).exchange();
+    }
+
+    /** 두 작업을 동시에 출발시키고 끝날 때까지 기다린다. */
+    protected static <T> List<Future<T>> together(Callable<T> first, Callable<T> second) throws Exception {
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            List<Future<T>> results = List.of(first, second).stream().map(task -> pool.submit(() -> {
+                ready.countDown();
+                start.await();
+                return task.call();
+            })).toList();
+            ready.await();
+            start.countDown();
+            pool.shutdown();
+            if (!pool.awaitTermination(30, TimeUnit.SECONDS)) {
+                pool.shutdownNow();
+                throw new IllegalStateException("30초 안에 끝나지 않았다");
+            }
+            return results;
+        }
+    }
+}

@@ -1,0 +1,158 @@
+package com.family.app.request;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+import com.family.app.common.DomainException;
+import com.family.app.common.DomainException.Kind;
+import com.family.app.member.Member;
+
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OneToOne;
+
+@Entity
+public class FamilyRequest {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+    private Long familyId;
+    @ManyToOne(fetch = FetchType.LAZY)
+    private Member requester;
+    @Enumerated(EnumType.STRING)
+    private RequestType type;
+    private String title;
+    private String reason;
+    @Enumerated(EnumType.STRING)
+    private RequestStatus status = RequestStatus.PENDING;
+    private Long previousRequestId;
+    @JdbcTypeCode(SqlTypes.CHAR)
+    private String idempotencyKey;
+    private Instant createdAt;
+    @OneToMany(mappedBy = "request", cascade = CascadeType.PERSIST)
+    private List<RequestApprover> approvers = new ArrayList<>();
+    @OneToOne(mappedBy = "request", cascade = CascadeType.PERSIST)
+    private AllowanceRequest allowance;
+
+    protected FamilyRequest() {
+    }
+
+    private FamilyRequest(RequestType type, Member requester, List<Member> approvers, String title, String reason,
+            FamilyRequest previous, UUID idempotencyKey, Instant now) {
+        if (approvers.isEmpty()) {
+            throw new DomainException(Kind.INVALID, "결정할 사람이 없어요.");
+        }
+        if (approvers.stream().anyMatch(a -> !a.getFamilyId().equals(requester.getFamilyId()))) {
+            throw new DomainException(Kind.INVALID, "우리 가족만 결정할 사람으로 고를 수 있어요.");
+        }
+        if (previous != null) {
+            previous.requireRetryableBy(requester, type);
+            this.previousRequestId = previous.id;
+        }
+        this.type = type;
+        this.familyId = requester.getFamilyId();
+        this.requester = requester;
+        this.title = title;
+        this.reason = reason;
+        this.idempotencyKey = idempotencyKey.toString();
+        this.createdAt = now;
+        approvers.forEach(member -> this.approvers.add(new RequestApprover(this, member)));
+    }
+
+    public static FamilyRequest allowance(Member child, List<Member> parents, String reason, long amount,
+            Instant neededBy, FamilyRequest previous, UUID idempotencyKey, Instant now) {
+        if (child.isParent()) {
+            throw new DomainException(Kind.FORBIDDEN, "용돈은 자녀만 요청할 수 있어요.");
+        }
+        FamilyRequest request = new FamilyRequest(
+                RequestType.ALLOWANCE, child, parents, "용돈 요청", reason, previous, idempotencyKey, now);
+        request.allowance = new AllowanceRequest(request, amount, neededBy);
+        return request;
+    }
+
+    /** 반려는 한 명이면 끝나고, 용돈은 부모 한 명의 승인으로 끝난다. */
+    public void decide(Member member, Decision decision, String comment, Instant now) {
+        status.requirePending();
+        RequestApprover approver = approvers.stream().filter(a -> a.isFor(member)).findFirst()
+                .orElseThrow(() -> new DomainException(Kind.FORBIDDEN, "이 요청을 결정할 사람이 아니에요."));
+        if (decision == Decision.REJECTED && (comment == null || comment.isBlank())) {
+            throw new DomainException(Kind.INVALID, "반려할 때는 이유를 적어주세요.");
+        }
+        approver.decide(decision, comment, now);
+
+        status = status.changeTo(
+                decision == Decision.REJECTED ? RequestStatus.REJECTED : RequestStatus.APPROVED);
+    }
+
+    private void requireRetryableBy(Member member, RequestType type) {
+        if (!requester.getId().equals(member.getId()) || this.type != type || status != RequestStatus.REJECTED) {
+            throw new DomainException(Kind.INVALID, "반려된 내 요청만 다시 올릴 수 있어요.");
+        }
+    }
+
+    /** 부모는 가족의 모든 요청을, 자녀는 자기가 올렸거나 결정할 요청만 본다. */
+    public boolean isVisibleTo(Member member) {
+        return familyId.equals(member.getFamilyId())
+                && (member.isParent() || requester.getId().equals(member.getId())
+                        || approvers.stream().anyMatch(a -> a.isFor(member)));
+    }
+
+    public boolean isApproved() {
+        return status == RequestStatus.APPROVED;
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public Member getRequester() {
+        return requester;
+    }
+
+    public RequestType getType() {
+        return type;
+    }
+
+    public String getTitle() {
+        return title;
+    }
+
+    public String getReason() {
+        return reason;
+    }
+
+    public RequestStatus getStatus() {
+        return status;
+    }
+
+    public Long getPreviousRequestId() {
+        return previousRequestId;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    public List<RequestApprover> getApprovers() {
+        return approvers;
+    }
+
+    /** 용돈 요청이 아니면 null이다. */
+    public AllowanceRequest getAllowance() {
+        return allowance;
+    }
+}

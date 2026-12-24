@@ -1,0 +1,57 @@
+package com.family.app.request;
+
+import java.util.List;
+
+import com.family.app.member.CurrentMember;
+import com.family.app.member.Member;
+
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+
+@RestController
+@RequestMapping("/api/requests")
+class RequestController {
+
+    record DecisionBody(
+            @NotNull(message = "승인할지 반려할지 골라주세요.") Decision decision,
+            @Size(max = 500, message = "한마디는 500자까지 적을 수 있어요.") String comment) {
+    }
+
+    private final RequestService requestService;
+    private final DecisionService decisionService;
+    private final RequestReader reader;
+
+    RequestController(RequestService requestService, DecisionService decisionService, RequestReader reader) {
+        this.requestService = requestService;
+        this.decisionService = decisionService;
+        this.reader = reader;
+    }
+
+    @PostMapping("/allowance")
+    RequestView submitAllowance(@CurrentMember Member me, @Valid @RequestBody AllowanceSubmit body) {
+        return requestService.submit(me, body);
+    }
+
+    @PostMapping("/{id}/decision")
+    RequestView decide(@CurrentMember Member me, @PathVariable Long id, @Valid @RequestBody DecisionBody body) {
+        return decisionService.decide(me, id, body.decision(), body.comment());
+    }
+
+    @GetMapping
+    List<RequestView> list(@CurrentMember Member me) {
+        return reader.list(me);
+    }
+
+    @GetMapping("/{id}")
+    RequestView get(@CurrentMember Member me, @PathVariable Long id) {
+        return reader.get(me, id);
+    }
+}
