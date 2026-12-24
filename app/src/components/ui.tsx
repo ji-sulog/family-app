@@ -2,20 +2,25 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { type ComponentProps, type ReactNode, useState } from 'react';
 import {
-  ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput,
-  type TextInputProps, View,
+  ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, type TextInputProps, View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../theme';
+import { Dojangi, type Mood } from './Dojangi';
+import { Text } from './Text';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
-/** 모든 화면의 틀. 노란 머리에 제목이 있고, 아래로 내용이 스크롤된다. */
-export function Screen({ title, sub, back, header, footer, onRefresh, children }: {
+/** 모든 화면의 틀. 큰 제목이 있고, 아래로 내용이 스크롤된다. */
+export function Screen({ title, sub, back, top, mood, header, footer, onRefresh, children }: {
   title: string;
   sub?: string;
   /** 뒤로 갈 곳이 없을 때(주소로 바로 열었을 때) 갈 화면 */
   back?: string;
+  /** 제목보다 위에 놓을 것 */
+  top?: ReactNode;
+  /** 제목 옆의 도장이 */
+  mood?: Mood;
   header?: ReactNode;
   /** 스크롤과 상관없이 바닥에 붙는 버튼 */
   footer?: ReactNode;
@@ -43,12 +48,14 @@ export function Screen({ title, sub, back, header, footer, onRefresh, children }
             <IconButton icon="chevron-back" label="뒤로" style={{ marginLeft: -12 }}
               onPress={() => (router.canGoBack() ? router.back() : router.replace(back as never))} />
           )}
+          {top}
           <View style={styles.headerRow}>
             <Text accessibilityRole="header" aria-level={1} style={styles.title}>{title}</Text>
             {/* 웹에는 당겨서 새로고침이 없다 */}
             {onRefresh && Platform.OS === 'web' && (
               <IconButton icon="refresh" label="새로고침" onPress={refresh} disabled={refreshing} />
             )}
+            {mood && <Dojangi mood={mood} />}
           </View>
           {sub && <Text style={styles.headerSub}>{sub}</Text>}
           {header}
@@ -78,14 +85,14 @@ export function IconButton({ icon, label, onPress, disabled, style }: {
 export function Button({ label, onPress, kind = 'primary', icon, disabled, busy, grow = true }: {
   label: string;
   onPress: () => void;
-  kind?: 'primary' | 'plain' | 'ink' | 'seal';
+  kind?: 'primary' | 'plain' | 'ink';
   icon?: IconName;
   disabled?: boolean;
   busy?: boolean;
   grow?: boolean;
 }) {
   const off = disabled || busy;
-  const color = kind === 'ink' || kind === 'seal' ? '#FFFFFF' : colors.ink;
+  const color = kind === 'ink' ? '#FFFFFF' : colors.ink;
   return (
     <Pressable
       accessibilityRole="button"
@@ -136,7 +143,7 @@ export function Field({ label, hint, big, ...input }: { label: string; hint?: st
       <Label>{label}</Label>
       <TextInput
         accessibilityLabel={label}
-        placeholderTextColor="#8A8271"
+        placeholderTextColor="#766B5A"
         {...input}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
@@ -150,8 +157,8 @@ export function Field({ label, hint, big, ...input }: { label: string; hint?: st
   );
 }
 
-export function Card({ children, tone }: { children: ReactNode; tone?: 'yellow' }) {
-  return <View style={[styles.card, tone === 'yellow' && { backgroundColor: colors.yellowSoft }]}>{children}</View>;
+export function Card({ children, tone }: { children: ReactNode; tone?: 'soft' }) {
+  return <View style={[styles.card, tone === 'soft' && { backgroundColor: colors.sand, borderColor: colors.sand }]}>{children}</View>;
 }
 
 export function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
@@ -176,13 +183,29 @@ export function TextLink({ label, onPress }: { label: string; onPress: () => voi
   );
 }
 
-export function Empty({ icon, title, children }: { icon: IconName; title: string; children?: ReactNode }) {
+export function Empty({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <View style={styles.empty}>
-      <Ionicons name={icon} size={36} color={colors.yellowDeep} />
+      <Dojangi mood="rest" size={112} />
       <Text style={styles.emptyTitle}>{title}</Text>
       {typeof children === 'string' ? <Text style={[styles.sub, { textAlign: 'center' }]}>{children}</Text> : children}
     </View>
+  );
+}
+
+/** 도장이가 한마디 하는 카드 */
+export function Notice({ mood, title, text, children }: { mood: Mood; title: string; text?: string; children?: ReactNode }) {
+  return (
+    <Card tone="soft">
+      <View style={styles.notice}>
+        <Dojangi mood={mood} size={76} />
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={styles.noticeTitle}>{title}</Text>
+          {text && <Sub>{text}</Sub>}
+        </View>
+      </View>
+      {children}
+    </Card>
   );
 }
 
@@ -191,7 +214,10 @@ export function LoadState({ loaded, error, onRetry }: { loaded: boolean; error?:
   if (error) {
     return (
       <Card>
-        <ErrorText>{error}</ErrorText>
+        <View style={styles.notice}>
+          <Dojangi mood="oops" size={76} />
+          <View style={{ flex: 1 }}><ErrorText>{error}</ErrorText></View>
+        </View>
         <Button kind="plain" label="다시 시도" onPress={onRetry} />
       </Card>
     );
@@ -210,32 +236,33 @@ export const ErrorText = ({ children }: { children?: string }) =>
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  header: { backgroundColor: colors.yellow, paddingHorizontal: 20, paddingTop: 20, paddingBottom: 22, borderBottomLeftRadius: 24, borderBottomRightRadius: 24, gap: 4 },
+  header: { paddingHorizontal: 20, paddingTop: 16, gap: 4 },
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 44 },
-  title: { flexShrink: 1, color: colors.ink, fontSize: 27, lineHeight: 35, fontWeight: '800', letterSpacing: -0.6 },
-  headerSub: { color: '#4B3F1B', fontSize: 15, lineHeight: 22 },
-  content: { padding: 16, paddingTop: 20, paddingBottom: 32, gap: 24 },
-  footer: { flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingTop: 12, backgroundColor: colors.card, borderTopWidth: 1, borderColor: colors.line },
+  title: { flexShrink: 1, color: colors.ink, fontSize: 26, lineHeight: 35, fontWeight: '700', letterSpacing: -0.4 },
+  headerSub: { color: colors.sub, fontSize: 15, lineHeight: 22 },
+  content: { padding: 20, paddingBottom: 32, gap: 24 },
+  footer: { flexDirection: 'row', gap: 10, paddingHorizontal: 20, paddingTop: 12, backgroundColor: colors.card, borderTopWidth: 1, borderColor: colors.line },
   iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  button: { minHeight: 52, borderRadius: 14, paddingHorizontal: 18, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' },
+  button: { minHeight: 54, borderRadius: 27, paddingHorizontal: 20, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' },
   primary: { backgroundColor: colors.yellow },
   plain: { backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.line },
   ink: { backgroundColor: colors.ink },
-  seal: { backgroundColor: colors.seal },
-  buttonText: { fontSize: 16, fontWeight: '700' },
+  buttonText: { top: 1, fontSize: 16, fontWeight: '700' },
   chip: { minHeight: 44, flexDirection: 'row', gap: 4, alignItems: 'center', paddingHorizontal: 15, borderRadius: 22, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card },
   chipOn: { backgroundColor: colors.ink, borderColor: colors.ink },
-  chipText: { color: colors.ink, fontSize: 15 },
+  chipText: { top: 1, color: colors.ink, fontSize: 15 },
   label: { color: colors.ink, fontSize: 15, fontWeight: '700' },
-  input: { minHeight: 52, borderWidth: 1.5, borderColor: colors.line, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 13, fontSize: 16, color: colors.ink, backgroundColor: colors.card, outlineStyle: 'none' as never },
-  inputBig: { fontSize: 30, fontWeight: '800', minHeight: 68, letterSpacing: -0.5 },
-  card: { backgroundColor: colors.card, borderRadius: 18, padding: 18, gap: 12 },
+  input: { minHeight: 52, borderWidth: 1.5, borderColor: colors.line, borderRadius: 18, paddingHorizontal: 16, paddingVertical: 13, fontSize: 16, fontFamily: 'Seed', color: colors.ink, backgroundColor: colors.card, outlineStyle: 'none' as never },
+  inputBig: { fontSize: 30, fontFamily: 'SeedBold', minHeight: 68, letterSpacing: -0.5 },
+  card: { backgroundColor: colors.card, borderRadius: 24, borderWidth: 1, borderColor: colors.line, padding: 18, gap: 12 },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   sectionTitle: { color: colors.ink, fontSize: 18, fontWeight: '800', letterSpacing: -0.3 },
   link: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 28 },
   linkText: { color: colors.sub, fontSize: 14, fontWeight: '600' },
-  empty: { alignItems: 'center', gap: 8, paddingVertical: 28, paddingHorizontal: 20, backgroundColor: colors.card, borderRadius: 18 },
+  empty: { alignItems: 'center', gap: 8, paddingVertical: 24, paddingHorizontal: 20 },
   emptyTitle: { color: colors.ink, fontSize: 17, fontWeight: '700', textAlign: 'center' },
+  notice: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  noticeTitle: { color: colors.ink, fontSize: 17, lineHeight: 25, fontWeight: '700' },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' },
   sub: { color: colors.sub, fontSize: 14, lineHeight: 21 },
   error: { color: colors.error, fontSize: 15, lineHeight: 21, fontWeight: '600' },

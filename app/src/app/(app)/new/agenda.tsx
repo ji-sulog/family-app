@@ -45,7 +45,7 @@ function Form({ previous }: { previous?: FamilyRequest }) {
           )}
         </Row>
         <Sub>고른 사람이 모두 승인해야 통과돼요. 한 명이라도 반려하면 끝나요.</Sub>
-        {notJoined.length > 0 && <Sub>{notJoined.map((m) => m.name).join(', ')}님은 가입한 뒤에 고를 수 있어요.</Sub>}
+        {notJoined.length > 0 && <Sub>가입하면 고를 수 있어요: {notJoined.map((m) => m.name).join(', ')}</Sub>}
       </View>
     </RequestForm>
   );

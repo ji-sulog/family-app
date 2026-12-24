@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api, type FamilyRequest } from '../api';
 import { useSubmit } from '../hooks';
@@ -7,6 +7,7 @@ import { useRequests } from '../requests';
 import { colors, PHONE } from '../theme';
 import { useToast } from './Toast';
 import { Button, Chip, ErrorText, Field, Row, Sub } from './ui';
+import { Text } from './Text';
 
 export type Decision = 'APPROVED' | 'REJECTED';
 
@@ -39,7 +40,7 @@ export function DecisionSheet({ request, decision, onClose }: {
       throw e;
     }
     await reload();
-    toast(approve ? '승인했어요' : '반려했어요');
+    toast(approve ? '도장 꾹! 승인했어요' : '반려하고 이유를 전했어요', approve ? 'yay' : undefined);
     onClose();
   });
 
@@ -58,7 +59,7 @@ export function DecisionSheet({ request, decision, onClose }: {
           <ErrorText>{error}</ErrorText>
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <Button kind="plain" label="취소" onPress={onClose} disabled={busy} />
-            <Button kind={approve ? 'seal' : 'ink'} label={approve ? '승인 도장 찍기' : '반려하기'} onPress={send} busy={busy}
+            <Button kind={approve ? 'primary' : 'ink'} label={approve ? '승인 도장 찍기' : '반려하기'} onPress={send} busy={busy}
               disabled={!approve && !comment.trim()} />
           </View>
         </ScrollView>
@@ -68,7 +69,7 @@ export function DecisionSheet({ request, decision, onClose }: {
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(36, 31, 20, 0.45)' },
-  sheet: { flexGrow: 0, flexShrink: 1, width: '100%', maxWidth: PHONE, alignSelf: 'center', backgroundColor: colors.background, borderTopLeftRadius: 24, borderTopRightRadius: 24, marginTop: -20 },
+  backdrop: { flex: 1, backgroundColor: 'rgba(43, 38, 32, 0.45)' },
+  sheet: { flexGrow: 0, flexShrink: 1, width: '100%', maxWidth: PHONE, alignSelf: 'center', backgroundColor: colors.background, borderTopLeftRadius: 28, borderTopRightRadius: 28, marginTop: -28 },
   title: { color: colors.ink, fontSize: 22, fontWeight: '800', letterSpacing: -0.4 },
 });

@@ -18,10 +18,10 @@ export default function TabsLayout() {
         headerShown: false,
         tabBarActiveTintColor: colors.ink,
         tabBarInactiveTintColor: colors.sub,
-        tabBarLabelStyle: { fontSize: 12, fontWeight: '700' },
+        tabBarLabelStyle: { fontSize: 12, fontFamily: 'SeedBold' },
         tabBarLabelPosition: 'below-icon',
         tabBarStyle: { height: 62 + bottom, paddingTop: 4, backgroundColor: colors.card, borderTopColor: colors.line },
-        tabBarBadgeStyle: { backgroundColor: colors.seal, color: '#FFFFFF' },
+        tabBarBadgeStyle: { backgroundColor: colors.seal, color: '#FFFFFF', fontFamily: 'SeedBold' },
       }}
     >
       <Tabs.Screen name="index" options={{ title: '홈', tabBarIcon: icon('home') }} />

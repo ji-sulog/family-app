@@ -36,9 +36,10 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
   const announce = useCallback((before: FamilyRequest[], after: FamilyRequest[]) => {
     for (const r of after) {
       const old = before.find((b) => b.id === r.id);
-      if (!old && isMyTurn(r)) toast(`${josa(r.requesterName, '이', '가')} 새 요청을 올렸어요`);
+      if (!old && isMyTurn(r)) toast(`${josa(r.requesterName, '이', '가')} 새 요청을 올렸어요`, 'hello');
       if (old?.status === 'PENDING' && r.status !== 'PENDING' && r.requesterId === me.id) {
-        toast(r.status === 'APPROVED' ? `${r.title}, 승인됐어요` : `${r.title}, 반려됐어요`);
+        if (r.status === 'APPROVED') toast(`${r.title}, 승인됐어요!`, 'yay');
+        else toast(`${r.title}, 이번엔 반려됐어요`, 'oops');
       }
     }
   }, [isMyTurn, me.id, toast]);

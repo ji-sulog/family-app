@@ -30,7 +30,7 @@ export default function RequestsScreen() {
           {g.items.map((r) => <RequestCard key={r.id} request={r} />)}
         </Section>
       ))}
-      {data && shown.length === 0 && <Empty icon="file-tray-outline" title="여기에는 아직 아무것도 없어요" />}
+      {data && shown.length === 0 && <Empty title="여기는 아직 비어 있어요">요청이 올라오면 이곳에 차곡차곡 모아둘게요.</Empty>}
     </Screen>
   );
 }

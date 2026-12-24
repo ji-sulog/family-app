@@ -1,9 +1,11 @@
+import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { ToastProvider } from '../components/Toast';
-import { Button, ErrorText } from '../components/ui';
+import { LoadState } from '../components/ui';
+import { fonts } from '../fonts';
 import { SessionProvider, useSession } from '../session';
 import { colors, PHONE } from '../theme';
 
@@ -16,12 +18,14 @@ const DevSwitcher = __DEV__
 if (Platform.OS === 'web') document.body.style.wordBreak = 'keep-all';
 
 export default function RootLayout() {
-  // 폰에서는 상태 표시줄 뒤까지 노랗게, 넓은 브라우저에서는 폰 너비 바깥을 차분하게 둔다
+  // 글꼴을 못 받아도 기본 글꼴로 앱은 열린다
+  const [loaded, fontError] = useFonts(fonts);
   const wide = useWindowDimensions().width > PHONE;
+  if (!loaded && !fontError) return null;
   return (
     <SafeAreaProvider>
       <StatusBar style="dark" />
-      <SafeAreaView edges={['top', 'left', 'right']} style={[styles.page, wide && { backgroundColor: colors.line }]}>
+      <SafeAreaView edges={['top', 'left', 'right']} style={[styles.page, wide && { backgroundColor: colors.sand }]}>
         <View style={styles.phone}>
           <SessionProvider>
             <ToastProvider>
@@ -43,10 +47,7 @@ function Screens() {
   }
   if (status === 'error') {
     return (
-      <View style={[styles.center, { padding: 24, gap: 16 }]}>
-        <ErrorText>{error}</ErrorText>
-        <Button grow={false} label="다시 시도" onPress={refresh} />
-      </View>
+      <View style={[styles.center, { padding: 24 }]}><LoadState loaded={false} error={error} onRetry={refresh} /></View>
     );
   }
   return (
@@ -64,7 +65,7 @@ function Screens() {
 }
 
 const styles = StyleSheet.create({
-  page: { flex: 1, backgroundColor: colors.yellow },
+  page: { flex: 1, backgroundColor: colors.background },
   phone: { flex: 1, width: '100%', maxWidth: PHONE, alignSelf: 'center', backgroundColor: colors.background, overflow: 'hidden' },
   center: { flex: 1, justifyContent: 'center' },
 });
