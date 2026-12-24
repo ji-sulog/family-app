@@ -37,6 +37,9 @@ class AllowanceApiTest extends IntegrationTest {
 
         assertThat(post(MOM, "/api/requests/" + id + "/decision", "{\"decision\": \"APPROVED\"}")).hasStatusOk()
                 .bodyJson().extractingPath("$.status").isEqualTo("APPROVED");
+        // 결정한 뒤에도 결재란의 칸 순서는 그대로다
+        assertThat(get(MINJUN, "/api/requests/" + id)).bodyJson().extractingPath("$.approvers[*].memberId").asArray()
+                .containsExactly((int) MOM, (int) DAD);
         assertThat(jdbc.queryForMap("SELECT child_id, request_id, amount FROM allowance_entry"))
                 .containsEntry("child_id", MINJUN).containsEntry("request_id", id).containsEntry("amount", 3000L);
         assertThat(post(DAD, "/api/requests/" + id + "/decision", "{\"decision\": \"APPROVED\"}")).hasStatus(409);

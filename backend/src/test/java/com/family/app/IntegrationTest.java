@@ -1,5 +1,7 @@
 package com.family.app;
 
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
+
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -21,9 +23,11 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 /** 실제 PostgreSQL에서 돌린다. 여러 트랜잭션을 확인해야 하므로 테스트에 @Transactional을 붙이지 않고 매번 비운다. */
 @SpringBootTest
@@ -44,7 +48,9 @@ public abstract class IntegrationTest {
 
     @BeforeEach
     void clean() {
-        jdbc.execute("TRUNCATE family_request, allowance_entry, family_expense CASCADE");
+        jdbc.execute("TRUNCATE family_request, allowance_entry, family_expense, account, invitation, spring_session CASCADE");
+        jdbc.update("DELETE FROM member WHERE id > 5");
+        jdbc.update("DELETE FROM family WHERE id > 2");
         jdbc.update("UPDATE member SET visibility = CASE id WHEN 3 THEN 'FULL' ELSE 'SHARED_ONLY' END WHERE role = 'CHILD'");
     }
 
@@ -64,17 +70,22 @@ public abstract class IntegrationTest {
         return jdbc.queryForObject("SELECT count(*) FROM " + table, Integer.class);
     }
 
+    /** 로그인한 상태로 보낸다. 실제 로그인은 AuthTest에서 확인한다. */
+    private static RequestPostProcessor as(long memberId) {
+        return authentication(UsernamePasswordAuthenticationToken.authenticated(memberId, null, List.of()));
+    }
+
     protected MvcTestResult get(long memberId, String uri) {
-        return mvc.get().uri(uri).header("X-Member-Id", memberId).exchange();
+        return mvc.get().uri(uri).with(as(memberId)).exchange();
     }
 
     protected MvcTestResult post(long memberId, String uri, String json) {
-        return mvc.post().uri(uri).header("X-Member-Id", memberId)
+        return mvc.post().uri(uri).with(as(memberId))
                 .contentType(MediaType.APPLICATION_JSON).content(json).exchange();
     }
 
     protected MvcTestResult put(long memberId, String uri, String json) {
-        return mvc.put().uri(uri).header("X-Member-Id", memberId)
+        return mvc.put().uri(uri).with(as(memberId))
                 .contentType(MediaType.APPLICATION_JSON).content(json).exchange();
     }
 

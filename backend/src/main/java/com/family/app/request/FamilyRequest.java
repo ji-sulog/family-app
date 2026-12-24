@@ -56,7 +56,7 @@ public class FamilyRequest {
         if (approvers.isEmpty()) {
             throw new DomainException(Kind.INVALID, "결정할 사람이 없어요.");
         }
-        if (approvers.stream().anyMatch(a -> !a.getFamilyId().equals(requester.getFamilyId()))) {
+        if (approvers.stream().anyMatch(a -> !a.isSameFamily(requester))) {
             throw new DomainException(Kind.INVALID, "우리 가족만 결정할 사람으로 고를 수 있어요.");
         }
         if (previous != null) {
@@ -100,6 +100,10 @@ public class FamilyRequest {
             FamilyRequest previous, UUID idempotencyKey, Instant now) {
         if (approvers.stream().anyMatch(a -> a.getId().equals(requester.getId()))) {
             throw new DomainException(Kind.INVALID, "나 말고 다른 가족을 골라주세요.");
+        }
+        // 아직 가입하지 않은 사람은 승인할 수 없어 의제가 끝나지 않는다
+        if (approvers.stream().anyMatch(a -> !a.hasJoined())) {
+            throw new DomainException(Kind.INVALID, "아직 가입하지 않은 가족은 결정할 사람으로 고를 수 없어요.");
         }
         return new FamilyRequest(RequestType.AGENDA, requester, approvers, title, reason, previous, idempotencyKey, now);
     }

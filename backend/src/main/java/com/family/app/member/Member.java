@@ -1,6 +1,10 @@
 package com.family.app.member;
 
+import java.time.Instant;
 import java.time.LocalDate;
+
+import com.family.app.common.DomainException;
+import com.family.app.common.DomainException.Kind;
 
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -23,6 +27,8 @@ public class Member {
     /** 부모는 null이다. */
     @Enumerated(EnumType.STRING)
     private Visibility visibility;
+    /** 부모가 등록만 해두고 아직 가입하지 않았으면 null이다. */
+    private Instant joinedAt;
 
     protected Member() {
     }
@@ -34,6 +40,35 @@ public class Member {
         this.name = name;
         this.birthDate = birthDate;
         this.visibility = visibility;
+    }
+
+    public static Member parent(Long familyId, String name) {
+        return new Member(null, familyId, Role.PARENT, name, null, null);
+    }
+
+    public static Member child(Long familyId, String name, LocalDate birthDate, Visibility visibility) {
+        return new Member(null, familyId, Role.CHILD, name, birthDate, visibility);
+    }
+
+    public void join(Instant now) {
+        if (hasJoined()) {
+            throw new DomainException(Kind.CONFLICT, "이미 가입한 가족이에요.");
+        }
+        this.joinedAt = now;
+    }
+
+    public boolean hasJoined() {
+        return joinedAt != null;
+    }
+
+    public boolean isSameFamily(Member other) {
+        return familyId.equals(other.familyId);
+    }
+
+    public void requireParent(String message) {
+        if (!isParent()) {
+            throw new DomainException(Kind.FORBIDDEN, message);
+        }
     }
 
     public boolean isParent() {
