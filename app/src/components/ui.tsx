@@ -175,7 +175,7 @@ export function Section({ title, action, children }: { title: string; action?: R
 
 export function TextLink({ label, onPress }: { label: string; onPress: () => void }) {
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} hitSlop={10}
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress}
       style={({ pressed }) => [styles.link, pressed && { opacity: 0.5 }]}>
       <Text style={styles.linkText}>{label}</Text>
       <Ionicons name="chevron-forward" size={16} color={colors.sub} />
@@ -238,16 +238,16 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
   header: { paddingHorizontal: 20, paddingTop: 16, gap: 4 },
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 44 },
-  title: { flexShrink: 1, color: colors.ink, fontSize: 26, lineHeight: 35, fontWeight: '700', letterSpacing: -0.4 },
+  title: { flexShrink: 1, minWidth: 0, color: colors.ink, fontSize: 26, lineHeight: 35, fontWeight: '700', letterSpacing: -0.4 },
   headerSub: { color: colors.sub, fontSize: 15, lineHeight: 22 },
   content: { padding: 20, paddingBottom: 32, gap: 24 },
   footer: { flexDirection: 'row', gap: 10, paddingHorizontal: 20, paddingTop: 12, backgroundColor: colors.card, borderTopWidth: 1, borderColor: colors.line },
   iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  button: { minHeight: 54, borderRadius: 27, paddingHorizontal: 20, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' },
+  button: { minHeight: 54, borderRadius: 27, flexShrink: 1, paddingHorizontal: 20, paddingVertical: 8, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' },
   primary: { backgroundColor: colors.yellow },
   plain: { backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.line },
   ink: { backgroundColor: colors.ink },
-  buttonText: { top: 1, fontSize: 16, fontWeight: '700' },
+  buttonText: { flexShrink: 1, minWidth: 0, textAlign: 'center', top: 1, fontSize: 16, fontWeight: '700' },
   chip: { minHeight: 44, flexDirection: 'row', gap: 4, alignItems: 'center', paddingHorizontal: 15, borderRadius: 22, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card },
   chipOn: { backgroundColor: colors.ink, borderColor: colors.ink },
   chipText: { top: 1, color: colors.ink, fontSize: 15 },
@@ -257,7 +257,8 @@ const styles = StyleSheet.create({
   card: { backgroundColor: colors.card, borderRadius: 24, borderWidth: 1, borderColor: colors.line, padding: 18, gap: 12 },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   sectionTitle: { color: colors.ink, fontSize: 18, fontWeight: '800', letterSpacing: -0.3 },
-  link: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 28 },
+  // 누르는 자리는 44로 넓히고, 늘어난 만큼 여백을 줄여 모양은 그대로 둔다. 웹에서는 hitSlop이 듣지 않는다.
+  link: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 44, marginVertical: -8 },
   linkText: { color: colors.sub, fontSize: 14, fontWeight: '600' },
   empty: { alignItems: 'center', gap: 8, paddingVertical: 24, paddingHorizontal: 20 },
   emptyTitle: { color: colors.ink, fontSize: 17, fontWeight: '700', textAlign: 'center' },

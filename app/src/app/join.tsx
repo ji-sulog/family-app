@@ -19,7 +19,7 @@ function Invited({ token }: { token: string }) {
   const router = useRouter();
   const { me, refresh } = useSession();
   // 열어보기만 해서는 링크를 쓴 것이 아니다. 시작하기를 눌러야 쓴다.
-  const { data: invited, error: badLink } = useLoad(() => api.openInvitation(token));
+  const { data: invited, error: failed, reload } = useLoad(() => api.openInvitation(token));
   const [pin, setPin] = useState('');
   const { busy, error, submit } = useSubmit();
 
@@ -31,9 +31,14 @@ function Invited({ token }: { token: string }) {
 
   if (!invited) {
     return (
-      <Screen title={badLink ? '이 링크로는\n들어갈 수 없어요' : '초대 링크를\n확인하고 있어요'} mood={badLink ? 'oops' : 'hello'}>
-        {badLink ? <ErrorText>{badLink}</ErrorText> : <ActivityIndicator accessibilityLabel="불러오는 중" color={colors.ink} />}
-        {badLink && <Button kind="plain" label="처음 화면으로" onPress={() => router.replace('/')} />}
+      <Screen title={failed ? '초대 링크를\n열지 못했어요' : '초대 링크를\n확인하고 있어요'} mood={failed ? 'oops' : 'hello'}>
+        {failed ? <ErrorText>{failed}</ErrorText> : <ActivityIndicator accessibilityLabel="불러오는 중" color={colors.ink} />}
+        {failed && (
+          <>
+            <Button label="다시 시도" onPress={reload} />
+            <Button kind="plain" label="처음 화면으로" onPress={() => router.replace('/')} />
+          </>
+        )}
       </Screen>
     );
   }

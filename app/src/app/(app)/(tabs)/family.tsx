@@ -113,12 +113,15 @@ function MemberCard({ member: m, isMe, canManage, onChange }: {
           <Sub>한 번만 쓸 수 있고 {dateTime(invitation.expiresAt)}까지 돼요. 다른 사람에게 보내지 않게 조심해주세요.</Sub>
         </View>
       ) : !m.joined ? (
-        <View style={styles.buttons}>
-          <Button kind="plain" label={confirming ? '정말 지우기' : '등록 지우기'} disabled={busy}
-            onPress={() => (confirming ? void submit(async () => onChange(await api.removeMember(m.id))) : setConfirming('remove'))} />
-          <Button label="초대 링크 만들기" busy={busy} onPress={makeLink} />
+        <View style={{ gap: 10 }}>
+          <View style={styles.buttons}>
+            <Button kind="plain" label={confirming === 'remove' ? '정말 지우기' : '등록 지우기'} disabled={busy}
+              onPress={() => (confirming === 'remove' ? void submit(async () => onChange(await api.removeMember(m.id))) : setConfirming('remove'))} />
+            <Button label="초대 링크 만들기" busy={busy} onPress={makeLink} />
+          </View>
+          <Sub>전에 보낸 링크가 있다면, 새로 만들 때 그 링크는 못 쓰게 돼요.</Sub>
         </View>
-      ) : confirming ? (
+      ) : confirming === 'relink' ? (
         <View style={{ gap: 10 }}>
           <Sub>새 링크를 만들면 지금 {josa(m.name, '이', '가')} 쓰는 기기는 모두 로그아웃돼요.</Sub>
           <View style={styles.buttons}>
