@@ -11,6 +11,7 @@ import java.util.UUID;
 import com.family.app.common.DomainException;
 import com.family.app.member.Member;
 import com.family.app.member.Role;
+import com.family.app.member.Visibility;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -22,10 +23,10 @@ class FamilyRequestTest {
 
     static final Instant NOW = Instant.parse("2026-12-24T06:00:00Z");
 
-    final Member mom = new Member(1L, 1L, Role.PARENT, "엄마", null);
-    final Member dad = new Member(2L, 1L, Role.PARENT, "아빠", null);
-    final Member child = new Member(3L, 1L, Role.CHILD, "민준", LocalDate.of(2012, 5, 10));
-    final Member neighbor = new Member(5L, 2L, Role.PARENT, "옆집 엄마", null);
+    final Member mom = new Member(1L, 1L, Role.PARENT, "엄마", null, null);
+    final Member dad = new Member(2L, 1L, Role.PARENT, "아빠", null, null);
+    final Member child = new Member(3L, 1L, Role.CHILD, "민준", LocalDate.of(2012, 5, 10), Visibility.FULL);
+    final Member neighbor = new Member(5L, 2L, Role.PARENT, "옆집 엄마", null, null);
 
     FamilyRequest allowance(Member requester, List<Member> approvers, FamilyRequest previous) {
         return FamilyRequest.allowance(requester, approvers, "준비물", 3_000, null, previous, UUID.randomUUID(), NOW);

@@ -2,25 +2,40 @@ package com.family.app.member;
 
 import java.util.List;
 
+import com.family.app.member.MemberService.MemberView;
+
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+
 @RestController
+@RequestMapping("/api/members")
 class MemberController {
 
-    record MemberView(Long id, String name, Role role) {
+    record VisibilityBody(@NotNull(message = "공개 범위를 골라주세요.") Visibility visibility) {
     }
 
-    private final MemberRepository members;
+    private final MemberService service;
 
-    MemberController(MemberRepository members) {
-        this.members = members;
+    MemberController(MemberService service) {
+        this.service = service;
     }
 
-    @GetMapping("/api/members")
+    @GetMapping
     List<MemberView> family(@CurrentMember Member me) {
-        return members.findByFamilyIdOrderById(me.getFamilyId()).stream()
-                .map(m -> new MemberView(m.getId(), m.getName(), m.getRole()))
-                .toList();
+        return service.family(me);
+    }
+
+    @PutMapping("/{id}/visibility")
+    List<MemberView> changeVisibility(@CurrentMember Member me, @PathVariable Long id,
+            @Valid @RequestBody VisibilityBody body) {
+        service.changeVisibility(me, id, body.visibility());
+        return service.family(me);
     }
 }

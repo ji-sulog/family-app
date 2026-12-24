@@ -25,7 +25,8 @@ export function Button({ label, onPress, kind = 'primary', disabled, busy }: {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ disabled: !!off, busy: !!busy }}
+      aria-disabled={!!off}
+      aria-busy={!!busy}
       disabled={off}
       onPress={onPress}
       style={({ pressed }) => [
@@ -49,7 +50,8 @@ export function Chip({ label, selected, onPress, role = 'radio' }: {
     <Pressable
       accessibilityRole={role}
       accessibilityLabel={label}
-      accessibilityState={role === 'tab' ? { selected } : { checked: selected }}
+      aria-selected={role === 'tab' ? selected : undefined}
+      aria-checked={role === 'tab' ? undefined : selected}
       onPress={onPress}
       style={[styles.chip, selected && styles.chipOn]}
     >

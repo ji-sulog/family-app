@@ -40,6 +40,11 @@ class RequestController {
         return requestService.submit(me, body);
     }
 
+    @PostMapping("/visibility")
+    RequestView submitVisibility(@CurrentMember Member me, @Valid @RequestBody VisibilitySubmit body) {
+        return requestService.submit(me, body);
+    }
+
     @PostMapping("/agenda")
     RequestView submitAgenda(@CurrentMember Member me, @Valid @RequestBody AgendaSubmit body) {
         return requestService.submit(me, body);

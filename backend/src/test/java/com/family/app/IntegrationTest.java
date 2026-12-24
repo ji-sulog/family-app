@@ -45,6 +45,7 @@ public abstract class IntegrationTest {
     @BeforeEach
     void clean() {
         jdbc.execute("TRUNCATE family_request, allowance_entry, family_expense CASCADE");
+        jdbc.update("UPDATE member SET visibility = CASE id WHEN 3 THEN 'FULL' ELSE 'SHARED_ONLY' END WHERE role = 'CHILD'");
     }
 
     protected Member member(long id) {

@@ -84,6 +84,18 @@ public class FamilyRequest {
         return request;
     }
 
+    public static FamilyRequest visibility(Member child, List<Member> parents, String reason,
+            FamilyRequest previous, UUID idempotencyKey, Instant now) {
+        if (child.isParent()) {
+            throw new DomainException(Kind.FORBIDDEN, "공개 범위는 자녀만 요청할 수 있어요.");
+        }
+        if (child.seesAllSpending()) {
+            throw new DomainException(Kind.INVALID, "이미 전체 공개로 보고 있어요.");
+        }
+        return new FamilyRequest(
+                RequestType.VISIBILITY, child, parents, "공개 범위 요청", reason, previous, idempotencyKey, now);
+    }
+
     public static FamilyRequest agenda(Member requester, List<Member> approvers, String title, String reason,
             FamilyRequest previous, UUID idempotencyKey, Instant now) {
         if (approvers.stream().anyMatch(a -> a.getId().equals(requester.getId()))) {

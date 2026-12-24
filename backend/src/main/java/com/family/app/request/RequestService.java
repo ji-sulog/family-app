@@ -29,6 +29,10 @@ public class RequestService {
         return submit(me, cmd.idempotencyKey(), () -> writer.save(me, cmd));
     }
 
+    public RequestView submit(Member me, VisibilitySubmit cmd) {
+        return submit(me, cmd.idempotencyKey(), () -> writer.save(me, cmd));
+    }
+
     /**
      * 같은 키가 이미 있으면 에러 대신 먼저 저장된 요청을 돌려준다.
      * 여기에 트랜잭션을 걸면 제약 위반 뒤 rollback-only가 되어 기존 요청을 돌려줄 수 없다.
