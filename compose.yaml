@@ -1,0 +1,14 @@
+# 로컬 개발용 DB. 비밀번호는 이 PC 안에서만 쓰는 값이다.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: family
+      POSTGRES_USER: family
+      POSTGRES_PASSWORD: family
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - db:/var/lib/postgresql/data
+volumes:
+  db:

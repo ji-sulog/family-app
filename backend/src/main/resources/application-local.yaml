@@ -1,0 +1,9 @@
+server:
+  address: 127.0.0.1           # 임시 헤더로만 사용자를 구분하므로 이 PC에서만 접속하게 한다
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5433/family
+    username: family
+    password: family
+  flyway:
+    locations: classpath:db/migration,classpath:db/local

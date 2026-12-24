@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "backend",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": ["/c", "cd backend && .\\gradlew.bat bootRun --args=--spring.profiles.active=local"],
+      "port": 8080
+    },
+    {
+      "name": "app",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": ["/c", "cd app && npm run web -- --port 8081"],
+      "port": 8081
+    }
+  ]
+}

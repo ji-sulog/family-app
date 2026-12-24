@@ -1,0 +1,9 @@
+spring:
+  application:
+    name: family-app
+  jpa:
+    open-in-view: false        # 트랜잭션 밖에서 영속성 컨텍스트가 이어지지 않게 한다
+    hibernate:
+      ddl-auto: validate       # 테이블은 Flyway가 만들고, JPA는 맞는지만 확인한다
+    properties:
+      hibernate.default_batch_fetch_size: 100

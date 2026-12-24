@@ -1,0 +1,92 @@
+package com.family.app.request;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.UUID;
+
+import com.family.app.IntegrationTest;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
+
+import com.jayway.jsonpath.JsonPath;
+
+class AllowanceApiTest extends IntegrationTest {
+
+    static String body(UUID key, String amount, String reason, Object previousId) {
+        return """
+                {"idempotencyKey": "%s", "amount": %s, "reason": "%s", "previousRequestId": %s}
+                """.formatted(key, amount, reason, previousId);
+    }
+
+    long submit(long memberId, Object previousId) throws Exception {
+        MvcTestResult result = post(memberId, "/api/requests/allowance",
+                body(UUID.randomUUID(), "3000", "준비물", previousId));
+        assertThat(result).hasStatusOk();
+        return ((Number) JsonPath.read(result.getResponse().getContentAsString(), "$.id")).longValue();
+    }
+
+    @Test
+    void 자녀가_올리면_두_부모가_결정자가_되고_승인하면_용돈에_기록된다() throws Exception {
+        long id = submit(MINJUN, null);
+
+        assertThat(get(DAD, "/api/requests/" + id)).bodyJson()
+                .hasPathSatisfying("$.status", v -> v.assertThat().isEqualTo("PENDING"))
+                .hasPathSatisfying("$.amount", v -> v.assertThat().isEqualTo(3000))
+                .hasPathSatisfying("$.approvers.length()", v -> v.assertThat().isEqualTo(2));
+
+        assertThat(post(MOM, "/api/requests/" + id + "/decision", "{\"decision\": \"APPROVED\"}")).hasStatusOk()
+                .bodyJson().extractingPath("$.status").isEqualTo("APPROVED");
+        assertThat(jdbc.queryForMap("SELECT child_id, request_id, amount FROM allowance_entry"))
+                .containsEntry("child_id", MINJUN).containsEntry("request_id", id).containsEntry("amount", 3000L);
+        assertThat(post(DAD, "/api/requests/" + id + "/decision", "{\"decision\": \"APPROVED\"}")).hasStatus(409);
+    }
+
+    @Test
+    void 반려된_요청은_그대로_두고_새_요청을_연결한다() throws Exception {
+        long first = submit(MINJUN, null);
+        assertThat(post(MOM, "/api/requests/" + first + "/decision", "{\"decision\": \"REJECTED\"}")).hasStatus(400);
+        assertThat(post(MOM, "/api/requests/" + first + "/decision",
+                "{\"decision\": \"REJECTED\", \"comment\": \"이유를 더 적어줘\"}")).hasStatusOk();
+
+        assertThat(post(SEOYEON, "/api/requests/allowance", body(UUID.randomUUID(), "3000", "준비물", first))).hasStatus(400);
+        long second = submit(MINJUN, first);
+
+        assertThat(get(MINJUN, "/api/requests/" + second)).bodyJson().extractingPath("$.previousRequestId").isEqualTo((int) first);
+        assertThat(get(MINJUN, "/api/requests/" + first)).bodyJson().extractingPath("$.status").isEqualTo("REJECTED");
+    }
+
+    @Test
+    void 결정자가_아니거나_다른_가족이면_결정할_수_없다() throws Exception {
+        long id = submit(MINJUN, null);
+        String approve = "{\"decision\": \"APPROVED\"}";
+
+        assertThat(post(MINJUN, "/api/requests/" + id + "/decision", approve)).hasStatus(403);
+        assertThat(post(SEOYEON, "/api/requests/" + id + "/decision", approve)).hasStatus(404);
+        assertThat(post(NEIGHBOR, "/api/requests/" + id + "/decision", approve)).hasStatus(404);
+        assertThat(count("allowance_entry")).isZero();
+    }
+
+    @Test
+    void 부모는_가족의_요청을_자녀는_자기_요청만_본다() throws Exception {
+        long mine = submit(MINJUN, null);
+        long sisters = submit(SEOYEON, null);
+
+        assertThat(get(MOM, "/api/requests")).bodyJson().extractingPath("$[*].id").asArray()
+                .containsExactly((int) sisters, (int) mine);
+        assertThat(get(MINJUN, "/api/requests")).bodyJson().extractingPath("$[*].id").asArray().containsExactly((int) mine);
+        assertThat(get(NEIGHBOR, "/api/requests")).bodyJson().extractingPath("$").asArray().isEmpty();
+        assertThat(get(MINJUN, "/api/requests/" + sisters)).hasStatus(404);
+        assertThat(get(NEIGHBOR, "/api/requests/" + mine)).hasStatus(404);
+    }
+
+    @Test
+    void 잘못된_입력은_이유를_담아_거절한다() {
+        assertThat(post(MINJUN, "/api/requests/allowance", body(UUID.randomUUID(), "0", "준비물", null)))
+                .hasStatus(400).bodyJson().extractingPath("$.detail").isEqualTo("금액은 1원 이상이어야 해요.");
+        assertThat(post(MINJUN, "/api/requests/allowance", body(UUID.randomUUID(), "3000", " ", null))).hasStatus(400);
+        assertThat(post(MOM, "/api/requests/allowance", body(UUID.randomUUID(), "3000", "준비물", null))).hasStatus(403);
+        assertThat(post(999, "/api/requests/allowance", body(UUID.randomUUID(), "3000", "준비물", null))).hasStatus(401);
+        assertThat(mvc.get().uri("/api/requests")).hasStatus(401);
+    }
+}
