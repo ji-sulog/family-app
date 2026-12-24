@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { call, type Member } from '../api';
 import { useSession } from '../session';
+import { colors } from '../theme';
+import { Text } from './Text';
 
 type Sample = Pick<Member, 'id' | 'name'>;
 
@@ -21,7 +23,7 @@ export function DevSwitcher() {
       {members.map((m) => (
         <Pressable key={m.id} accessibilityRole="button" accessibilityLabel={`개발용: ${m.name}`} aria-pressed={m.id === me?.id}
           onPress={() => void call('POST', `/api/local/login/${m.id}`).then(refresh, () => {})} style={[styles.item, m.id === me?.id && styles.on]}>
-          <Text style={[styles.text, m.id === me?.id && { color: '#241F14', fontWeight: '700' }]}>{m.name}</Text>
+          <Text style={[styles.text, m.id === me?.id && { color: colors.ink, fontWeight: '700' }]}>{m.name}</Text>
         </Pressable>
       ))}
     </View>
@@ -29,8 +31,8 @@ export function DevSwitcher() {
 }
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 16, backgroundColor: '#241F14' },
+  bar: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 16, backgroundColor: colors.sand },
   item: { minHeight: 36, paddingHorizontal: 12, justifyContent: 'center' },
-  on: { backgroundColor: '#FFC933' },
-  text: { color: '#E8E2D2', fontSize: 13 },
+  on: { backgroundColor: colors.card },
+  text: { color: colors.sub, fontSize: 13 },
 });

@@ -19,7 +19,7 @@ export default function Login() {
   });
 
   return (
-    <Screen title={'우리 집 일은\n우리끼리 정해요'} sub="용돈도 집안일도 올리고, 도장 찍고, 같이 봐요.">
+    <Screen title={'우리 집 일은\n우리끼리 정해요'} mood="hello" sub="용돈도 집안일도 올리고, 도장 찍고, 같이 봐요.">
       <View style={{ gap: 16 }}>
         <Field label="아이디" value={loginId} onChangeText={setLoginId} autoCapitalize="none" autoCorrect={false}
           autoComplete="username" textContentType="username" maxLength={20} />

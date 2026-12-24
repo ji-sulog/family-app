@@ -1,12 +1,13 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { api, type Spending } from '../../../api';
 import { Button, Card, IconButton, LoadState, Screen, Section, Sub } from '../../../components/ui';
 import { addMonth, monthName, thisMonth, won } from '../../../format';
 import { useLoad } from '../../../hooks';
 import { useMe } from '../../../session';
 import { colors } from '../../../theme';
+import { Text } from '../../../components/Text';
 
 export default function SpendingScreen() {
   const [month, setMonth] = useState(thisMonth);
@@ -40,7 +41,7 @@ function Month({ month, onMonth }: { month: string; onMonth: (month: string) => 
           {data.visibility === 'SHARED_ONLY' && (
             <Button icon="eye-outline" label="더 보고 싶다고 요청하기" onPress={() => router.push('/new/visibility')} />
           )}
-          {!isParent && <Sub>궁금한 건 부모님께 물어봐요.</Sub>}
+          {!isParent && <Sub>궁금한 게 있으면 부모님께 물어보세요.</Sub>}
         </>
       )}
     </Screen>
@@ -74,16 +75,16 @@ function Bars({ spending, isParent }: { spending: Spending; isParent: boolean })
         {allowances.map((a) => {
           const percent = share(a.sum);
           return (
-            <Card key={a.childId} tone="yellow">
-              <Bar label={isParent ? a.name : '이번 달'} amount={a.sum} max={max} color={colors.yellowDeep} strong />
+            <Card key={a.childId} tone="soft">
+              <Bar label={isParent ? a.name : '이번 달'} amount={a.sum} max={max} color={colors.yellow} strong />
               <Sub>
                 정기 {won(a.regular)} · 승인된 요청 {won(a.requested)}
-                {percent !== null && percent > 0 ? ` · 가족 지출의 ${percent}%` : ''}
+                {percent !== null && percent > 0 ? ` · 가족\u00a0지출의\u00a0${percent}%` : ''}
               </Sub>
             </Card>
           );
         })}
-        {allowances.length === 0 && <Sub>자녀를 등록하면 용돈이 여기에 모여요.</Sub>}
+        {allowances.length === 0 && <Sub>자녀를 등록하면 용돈을 여기에 모아 보여줄게요.</Sub>}
       </Section>
       <Section title={spending.visibility === 'SHARED_ONLY' ? '가족 공동 지출' : '가족 지출'}>
         <Card>
@@ -113,5 +114,5 @@ const styles = StyleSheet.create({
   pair: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
   text: { color: colors.ink, fontSize: 16, lineHeight: 22 },
   strong: { fontWeight: '800' },
-  bar: { height: 10, minWidth: 3, borderTopRightRadius: 4, borderBottomRightRadius: 4 },
+  bar: { height: 12, minWidth: 6, borderRadius: 6 },
 });

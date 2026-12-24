@@ -1,13 +1,15 @@
 import { useRouter } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { api } from '../../../api';
+import { FamilyRow } from '../../../components/FamilyRow';
 import { RequestCard } from '../../../components/RequestCard';
-import { Button, Card, Empty, LoadState, Screen, Section, Sub, TextLink } from '../../../components/ui';
+import { Button, Card, Empty, LoadState, Notice, Screen, Section, Sub, TextLink } from '../../../components/ui';
 import { monthName, thisMonth, won } from '../../../format';
 import { useLoad } from '../../../hooks';
 import { useRequests } from '../../../requests';
 import { useMe } from '../../../session';
 import { colors } from '../../../theme';
+import { Text } from '../../../components/Text';
 
 const MAX_CARDS = 3;
 
@@ -23,30 +25,29 @@ export default function Home() {
   const alone = me.isParent && family.data?.length === 1;
   const notJoined = me.isParent ? family.data?.filter((m) => !m.joined) ?? [] : [];
   const recent = data?.filter((r) => r.status !== 'PENDING').slice(0, 2) ?? [];
-  const title = !data ? '우리 집 살림' : mine.length > 0 ? `결정할 일이 ${mine.length}건 있어요`
-    : waiting.length > 0 ? `내 요청 ${waiting.length}건을 보고 있어요` : '결정할 일이 없어요';
+  const turns = new Set(data?.filter((r) => r.status === 'PENDING').flatMap((r) => r.approvers.filter((a) => !a.decision).map((a) => a.memberId)));
+  const title = !data ? '우리 집 살림' : mine.length > 0 ? `도장 기다리는 일이\n${mine.length}건 있어요`
+    : waiting.length > 0 ? `도장을 기다리는\n내 요청이 ${waiting.length}건 있어요` : '오늘은 정할 일이 없어요';
 
   return (
     <Screen title={title} sub={`${me.familyName} · ${me.name}`}
       onRefresh={async () => { await Promise.all([requests.reload(), spending.reload(), family.reload()]); }}
+      top={family.data && <FamilyRow members={family.data} turns={turns} />}
       header={(
         <View style={styles.actions}>
-          {!me.isParent && <Button kind="ink" icon="wallet-outline" label="용돈 요청" onPress={() => router.push('/new/allowance')} />}
-          <Button kind={me.isParent ? 'ink' : 'plain'} icon="chatbubbles-outline" label="의제 올리기" onPress={() => router.push('/new/agenda')} />
+          {!me.isParent && <Button icon="wallet-outline" label="용돈 요청" onPress={() => router.push('/new/allowance')} />}
+          <Button kind="plain" icon="chatbubbles-outline" label="의제 올리기" onPress={() => router.push('/new/agenda')} />
         </View>
       )}
     >
       <LoadState loaded={!!data} error={requests.error ?? spending.error} onRetry={() => { void requests.reload(); void spending.reload(); }} />
 
       {(alone || notJoined.length > 0) && (
-        <Card tone="yellow">
-          <Text style={styles.cardTitle}>
-            {alone ? '함께할 가족을 등록해주세요' : `${notJoined.map((m) => m.name).join(', ')}님이 아직 가입하지 않았어요`}
-          </Text>
-          <Sub>{alone ? '이름을 등록하면 초대 코드를 만들 수 있어요.' : '초대 코드를 알려주면 바로 들어올 수 있어요.'}</Sub>
-          <Button kind="ink" label={alone ? '가족 등록하기' : '초대 코드 만들기'}
+        <Notice mood="hello" title={alone ? '아직 혼자예요. 가족을 불러볼까요?' : `${notJoined.map((m) => m.name).join(', ')} 자리가 비어 있어요`}
+          text={alone ? '이름을 등록하면 초대 코드를 만들 수 있어요.' : '초대 코드를 알려주면 바로 들어올 수 있어요.'}>
+          <Button kind={alone ? 'primary' : 'plain'} label={alone ? '가족 등록하기' : '초대 코드 만들기'}
             onPress={() => router.push(alone ? '/new/member' : '/family')} />
-        </Card>
+        </Notice>
       )}
 
       {mine.length > 0 && (
@@ -82,8 +83,8 @@ export default function Home() {
       )}
 
       {data?.length === 0 && !alone && (
-        <Empty icon="file-tray-outline" title="아직 올라온 요청이 없어요">
-          {me.isParent ? '아이가 요청을 올리면 여기에 떠요. 같이 정할 일은 의제로 올려보세요.' : '필요한 게 생기면 위에서 바로 요청해보세요.'}
+        <Empty title="조용한 하루네요">
+          {me.isParent ? '요청이 올라오면 바로 알려줄게요. 같이 정하고 싶은 일은 의제로 올려보세요.' : '필요한 게 생기면 언제든 편하게 올려보세요.'}
         </Empty>
       )}
     </Screen>
@@ -101,7 +102,6 @@ function Figure({ label, amount }: { label: string; amount: number }) {
 
 const styles = StyleSheet.create({
   actions: { flexDirection: 'row', gap: 10, marginTop: 14 },
-  cardTitle: { color: colors.ink, fontSize: 17, lineHeight: 24, fontWeight: '800' },
   figures: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 32, rowGap: 12 },
   amount: { color: colors.ink, fontSize: 24, lineHeight: 32, fontWeight: '800', letterSpacing: -0.5 },
 });

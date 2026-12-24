@@ -1,13 +1,16 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { api, type Invitation, type Member, type Visibility } from '../../../api';
+import { Avatar } from '../../../components/Avatar';
+import { Dojangi } from '../../../components/Dojangi';
 import { useToast } from '../../../components/Toast';
 import { Button, Card, Chip, ErrorText, Label, LoadState, Row, Screen, Section, Sub } from '../../../components/ui';
 import { dateTime } from '../../../format';
 import { useLoad, useSubmit } from '../../../hooks';
 import { useMe, useSession } from '../../../session';
 import { colors } from '../../../theme';
+import { Text } from '../../../components/Text';
 
 const OPTIONS: { value: Visibility; label: string }[] = [
   { value: 'SHARED_ONLY', label: '가족 공동 지출만' },
@@ -58,10 +61,10 @@ function MemberCard({ member: m, isMe, canManage, onChange }: {
   return (
     <Card>
       <View style={styles.head}>
-        <View style={[styles.avatar, !m.joined && { backgroundColor: colors.line }]}><Text style={styles.initial}>{m.name.slice(-2)}</Text></View>
+        <Avatar id={m.id} name={m.name} joined={m.joined} />
         <View style={{ flex: 1 }}>
           <Text style={styles.name}>{m.name}{isMe ? ' (나)' : ''}</Text>
-          <Sub>{m.role === 'PARENT' ? '부모' : '자녀'}{m.joined ? '' : ' · 아직 가입하지 않았어요'}</Sub>
+          <Sub>{m.role === 'PARENT' ? '부모' : '자녀'}{m.joined ? '' : ' · 아직 들어오지 않았어요'}</Sub>
         </View>
       </View>
 
@@ -83,7 +86,8 @@ function MemberCard({ member: m, isMe, canManage, onChange }: {
 
       {canManage && !m.joined && (invitation ? (
         <View style={styles.invitation}>
-          <Sub>{m.name}님에게 이 코드를 알려주세요</Sub>
+          <Dojangi mood="hello" />
+          <Sub>{m.name}에게 이 코드를 알려주세요</Sub>
           <Text selectable accessibilityLabel={`초대 코드 ${invitation.code.split('').join(' ')}`} style={styles.code}>
             {invitation.code.slice(0, 4)}-{invitation.code.slice(4)}
           </Text>
@@ -104,9 +108,7 @@ function MemberCard({ member: m, isMe, canManage, onChange }: {
 
 const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  avatar: { width: 46, height: 46, borderRadius: 23, backgroundColor: colors.yellow, alignItems: 'center', justifyContent: 'center' },
-  initial: { color: colors.ink, fontSize: 15, fontWeight: '800' },
   name: { color: colors.ink, fontSize: 17, fontWeight: '800' },
-  invitation: { gap: 4, alignItems: 'center', backgroundColor: colors.yellowSoft, borderRadius: 14, padding: 16 },
+  invitation: { gap: 4, alignItems: 'center', backgroundColor: colors.sand, borderRadius: 20, padding: 16 },
   code: { color: colors.ink, fontSize: 34, lineHeight: 46, fontWeight: '800', letterSpacing: 3 },
 });

@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import type { FamilyRequest } from '../api';
 import { ago, dateTime, won } from '../format';
 import { useRequests } from '../requests';
@@ -9,6 +9,7 @@ import { colors } from '../theme';
 import { type Decision, DecisionSheet } from './DecisionSheet';
 import { Stamp } from './Approval';
 import { Button, type IconName, Sub } from './ui';
+import { Text } from './Text';
 
 export const TYPE: Record<FamilyRequest['type'], { icon: IconName; label: string }> = {
   ALLOWANCE: { icon: 'wallet-outline', label: '용돈' },
@@ -43,7 +44,7 @@ export function RequestCard({ request: r }: { request: FamilyRequest }) {
       {isMyTurn(r) && (
         <View style={styles.actions}>
           <Button kind="plain" label="반려" onPress={() => setDeciding('REJECTED')} />
-          <Button kind="seal" label="승인" onPress={() => setDeciding('APPROVED')} />
+          <Button label="승인" onPress={() => setDeciding('APPROVED')} />
         </View>
       )}
       {deciding && <DecisionSheet request={r} decision={deciding} onClose={() => setDeciding(undefined)} />}
@@ -52,13 +53,13 @@ export function RequestCard({ request: r }: { request: FamilyRequest }) {
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: colors.card, borderRadius: 18, padding: 16, gap: 14 },
+  card: { backgroundColor: colors.card, borderRadius: 24, borderWidth: 1, borderColor: colors.line, padding: 16, gap: 14 },
   body: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
-  icon: { width: 42, height: 42, borderRadius: 13, backgroundColor: colors.yellowSoft, alignItems: 'center', justifyContent: 'center' },
+  icon: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.sand, alignItems: 'center', justifyContent: 'center' },
   meta: { color: colors.sub, fontSize: 13, lineHeight: 18 },
   title: { color: colors.ink, fontSize: 19, lineHeight: 26, fontWeight: '800', letterSpacing: -0.3 },
   reason: { color: colors.ink, fontSize: 15, lineHeight: 22 },
   due: { color: colors.ink, fontSize: 14, fontWeight: '700', marginTop: 2 },
-  waiting: { color: colors.ink, backgroundColor: colors.yellowSoft, fontSize: 13, fontWeight: '700', paddingHorizontal: 9, paddingVertical: 4, borderRadius: 9, overflow: 'hidden' },
+  waiting: { color: colors.ink, backgroundColor: colors.sand, fontSize: 13, fontWeight: '700', paddingHorizontal: 9, paddingVertical: 4, borderRadius: 12, overflow: 'hidden' },
   actions: { flexDirection: 'row', gap: 10 },
 });

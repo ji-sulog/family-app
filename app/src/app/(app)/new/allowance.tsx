@@ -45,7 +45,7 @@ function Form({ previous }: { previous?: FamilyRequest }) {
         neededBy: day === null ? null : at(day, hour).toISOString(),
       })}
     >
-      {rejection && <Card tone="yellow"><Label>{rejection.name}의 반려 이유</Label><Sub>{rejection.comment}</Sub></Card>}
+      {rejection && <Card tone="soft"><Label>{rejection.name}의 반려 이유</Label><Sub>{rejection.comment}</Sub></Card>}
       <View style={{ gap: 12 }}>
         <Field big label="얼마가 필요해요? (원)" value={comma(amount)} onChangeText={(t) => setAmount(digits(t))}
           inputMode="numeric" placeholder="0" />

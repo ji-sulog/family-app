@@ -1,15 +1,16 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { api, type FamilyRequest } from '../../../api';
 import { ApprovalBox } from '../../../components/Approval';
 import { type Decision, DecisionSheet } from '../../../components/DecisionSheet';
 import { TYPE } from '../../../components/RequestCard';
-import { Button, Card, LoadState, Screen, Section, Sub, TextLink } from '../../../components/ui';
+import { Button, Card, LoadState, Notice, Screen, Section, Sub, TextLink } from '../../../components/ui';
 import { dateTime, won } from '../../../format';
 import { useLoad } from '../../../hooks';
 import { useRequests } from '../../../requests';
 import { colors } from '../../../theme';
+import { Text } from '../../../components/Text';
 
 const RULE = {
   ALLOWANCE: '부모님 중 한 분이 승인하면 통과돼요.',
@@ -43,12 +44,18 @@ export default function RequestScreen() {
       footer={isMyTurn(r) ? (
         <>
           <Button kind="plain" label="반려" onPress={() => setDeciding('REJECTED')} />
-          <Button kind="seal" label="승인" onPress={() => setDeciding('APPROVED')} />
+          <Button label="승인" onPress={() => setDeciding('APPROVED')} />
         </>
       ) : canRetry(r) ? (
         <Button label="고쳐서 다시 올리기" onPress={() => router.push(`/new/${FORM[r.type]}?previous=${r.id}`)} />
       ) : undefined}
     >
+      {r.status === 'APPROVED' && (
+        <Notice mood="yay" title="도장 꾹! 승인됐어요"
+          text={r.type === 'ALLOWANCE' ? '승인한 달의 용돈에 더해졌어요. 돈은 쓰던 앱에서 보내주세요.' : r.type === 'VISIBILITY' ? '이제 모든 지출을 볼 수 있어요.' : '모두 같은 마음이네요.'} />
+      )}
+      {canRetry(r) && <Notice mood="oops" title="이번에는 반려됐어요" text="이유를 읽어보고 고쳐서 다시 올릴 수 있어요." />}
+
       <View style={{ gap: 10 }}>
         <ApprovalBox request={r} />
         {r.status === 'PENDING' && <Sub>{RULE[r.type]}</Sub>}
@@ -73,9 +80,6 @@ export default function RequestScreen() {
         </Section>
       )}
 
-      {r.type === 'ALLOWANCE' && r.status === 'APPROVED' && (
-        <Sub>이 금액은 승인한 달의 용돈에 더해졌어요. 돈은 쓰던 앱에서 보내주세요.</Sub>
-      )}
       {(r.previousRequestId || next) && (
         <View style={{ gap: 12 }}>
           {r.previousRequestId && <TextLink label="앞서 반려된 요청 보기" onPress={() => router.push(`/request/${r.previousRequestId}`)} />}

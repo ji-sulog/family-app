@@ -20,7 +20,7 @@ export default function Start() {
   });
 
   return (
-    <Screen title="가족 만들기" sub="먼저 부모 한 분이 만들고, 다른 가족은 초대해요." back="/login"
+    <Screen title={'우리 가족을\n만들어볼까요?'} mood="hello" sub="먼저 부모 한 분이 만들고, 다른 가족은 초대해요." back="/login"
       footer={<Button label="가족 만들기" onPress={send} busy={busy} disabled={!ready} />}>
       <Field label="가족 이름" value={familyName} onChangeText={setFamilyName} maxLength={50} placeholder="햇살이네" />
       <Field label="가족이 부르는 내 이름" value={name} onChangeText={setName} maxLength={30} placeholder="엄마" />

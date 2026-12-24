@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react';
-import { AccessibilityInfo, Animated, Platform, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Animated, Platform, StyleSheet, View } from 'react-native';
 import type { FamilyRequest } from '../api';
 import { stampDate } from '../format';
 import { colors } from '../theme';
+import { Text } from './Text';
 
 const CELL = 82;
 const JUST_NOW_MS = 10_000;
@@ -77,7 +78,7 @@ const styles = StyleSheet.create({
   // 칸마다 오른쪽과 아래에만 선을 그어 겹치지 않게 한다. 줄이 바뀌어도 표 모양이 유지된다.
   box: { flexDirection: 'row', flexWrap: 'wrap', alignSelf: 'flex-start', borderTopWidth: 1.5, borderLeftWidth: 1.5, borderColor: colors.ink, backgroundColor: colors.card },
   cell: { width: CELL, borderRightWidth: 1.5, borderBottomWidth: 1.5, borderColor: colors.ink },
-  cellHead: { alignItems: 'center', paddingVertical: 5, paddingHorizontal: 4, borderBottomWidth: 1, borderColor: colors.ink, backgroundColor: colors.yellowSoft },
+  cellHead: { alignItems: 'center', paddingVertical: 5, paddingHorizontal: 4, borderBottomWidth: 1, borderColor: colors.ink, backgroundColor: colors.sand },
   headText: { color: colors.sub, fontSize: 11, lineHeight: 14 },
   name: { color: colors.ink, fontSize: 14, lineHeight: 18, fontWeight: '700' },
   cellBody: { height: 72, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },

@@ -36,7 +36,7 @@ export function RequestForm({ title, sub, previous, ready, send, children }: {
   const onSend = () => submit(async () => {
     const created = await send({ idempotencyKey, previousRequestId: previous?.id ?? null });
     await reload();
-    toast('요청을 올렸어요');
+    toast('요청을 올렸어요. 도장을 기다려봐요', 'hello');
     router.replace(`/request/${created.id}`);
   });
 
