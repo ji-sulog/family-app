@@ -15,6 +15,6 @@ public record AgendaSubmit(
         @NotBlank(message = "이유를 적어주세요.")
         @Size(max = 500, message = "이유는 500자까지 적을 수 있어요.") String reason,
         @NotEmpty(message = "결정할 사람을 골라주세요.")
-        @Size(max = 20, message = "결정할 사람이 너무 많아요.") Set<@NotNull Long> approverIds,
+        @Size(max = 20, message = "결정할 사람이 너무 많아요.") Set<@NotNull(message = "결정할 사람을 골라주세요.") Long> approverIds,
         Long previousRequestId) {
 }

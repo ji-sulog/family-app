@@ -129,7 +129,7 @@ export const api = {
   logout: () => call<void>('POST', '/api/auth/logout'),
   createFamily: (body: { familyName: string; name: string; loginId: string; password: string; pin: string }) =>
     call<void>('POST', '/api/auth/families', body),
-  openInvitation: (token: string) => call<{ familyName: string; name: string }>('POST', '/api/auth/invitation', { token }),
+  openInvitation: (token: string) => call<{ familyName: string; name: string; lastJoinedAt: string | null }>('POST', '/api/auth/invitation', { token }),
   join: (body: { token: string; pin: string }) => call<void>('POST', '/api/auth/join', body),
   /** 번호를 잊었을 때 아이디로 다시 들어올 수 있는지. 잠겨 있어도 답한다. */
   wayBack: () => call<{ hasPassword: boolean }>('GET', '/api/auth/way-back'),

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { api, type Member } from '../../../api';
 import { useToast } from '../../../components/Toast';
-import { Button, Chip, Field, Label, Row, Screen } from '../../../components/ui';
+import { Button, Chip, Field, Label, Row, Screen, Sub } from '../../../components/ui';
 import { useSubmit } from '../../../hooks';
 import { useRequests } from '../../../requests';
 import { useMe } from '../../../session';
@@ -44,6 +44,7 @@ export default function NewMember() {
           <Chip label="자녀" selected={role === 'CHILD'} onPress={() => setRole('CHILD')} />
           <Chip label="부모" selected={role === 'PARENT'} onPress={() => setRole('PARENT')} />
         </Row>
+        {role === 'PARENT' && <Sub>용돈을 승인하고, 살림과 가족의 초대 링크를 관리할 수 있어요. 할머니, 할아버지도 부모로 등록하면 똑같이 할 수 있어요.</Sub>}
       </View>
       <Field label="이름" value={name} onChangeText={setName} maxLength={30} placeholder={role === 'CHILD' ? '민준' : '아빠'} />
       {role === 'CHILD' && (

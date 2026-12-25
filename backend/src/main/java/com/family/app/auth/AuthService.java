@@ -53,7 +53,8 @@ class AuthService {
         return enter(parent, cmd.pin());
     }
 
-    record InvitedView(String familyName, String name) {
+    /** @param lastJoinedAt 지난번 링크로 들어온 때. 다른 사람이 내 링크로 먼저 들어왔는지 본인이 알 수 있게 한다. 처음이면 null */
+    record InvitedView(String familyName, String name, Instant lastJoinedAt) {
     }
 
     /** 링크를 열면 누구의 자리인지 보여준다. 보기만 해서는 링크를 쓴 것이 아니다. */
@@ -61,7 +62,8 @@ class AuthService {
     InvitedView invited(String token) {
         Invitation invitation = usable(invitations.findByCodeHash(InvitationToken.hash(token)));
         Member member = members.findById(invitation.getMemberId()).orElseThrow();
-        return new InvitedView(families.findById(member.getFamilyId()).orElseThrow().getName(), member.getName());
+        return new InvitedView(families.findById(member.getFamilyId()).orElseThrow().getName(), member.getName(),
+                member.getJoinedAt());
     }
 
     /** 링크마다 들어올 사람이 정해져 있다. 누구로 시작할지는 요청이 아니라 링크가 정하고, 한 번만 쓸 수 있다. */

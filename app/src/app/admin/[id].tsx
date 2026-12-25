@@ -29,7 +29,7 @@ export default function AdminFamily() {
       {data && members && (
         <>
           <Section title={`구성원 ${members.length}명`}>
-            {members.map((m) => <MemberCard key={m.id} member={m} onChange={(next) => setEdited({ members: next, from: data })} />)}
+            {members.map((m) => <MemberCard key={m.id} member={m} loginId={data.loginIds[m.id]} onChange={(next) => setEdited({ members: next, from: data })} />)}
           </Section>
           <SpendingSection spending={data.spending}
             onMonth={(step) => setMonth((now) => ({ value: addMonth(data.spending.month, step), moves: now.moves + 1 }))} />
@@ -45,11 +45,11 @@ export default function AdminFamily() {
   );
 }
 
-function MemberCard({ member: m, onChange }: { member: Member; onChange: (members: Member[]) => void }) {
+function MemberCard({ member: m, loginId, onChange }: { member: Member; loginId?: string; onChange: (members: Member[]) => void }) {
   const toast = useToast();
   const share = useShare();
-  const { busy, error, submit } = useSubmit();
   const [doing, setDoing] = useState<'rename' | 'remove' | 'link' | 'logout'>();
+  const { busy, error, submit } = useSubmit(doing);
   const [name, setName] = useState(m.name);
   const [alive, setAlive] = useState<string>();
   const [invitation, setInvitation] = useState<Invitation>();
@@ -80,6 +80,7 @@ function MemberCard({ member: m, onChange }: { member: Member; onChange: (member
       <Sub>
         {m.id}번 · {m.role === 'PARENT' ? '부모' : `자녀 · ${m.visibility === 'FULL' ? '전체 공개' : '공동 지출만'}`}
         {m.joinedAt ? ` · ${dateTime(m.joinedAt)}에 들어옴` : ' · 들어온 적 없음'}
+        {`\n${loginId ? `아이디 ${loginId}` : '아이디 없음'}`}
       </Sub>
 
       {!doing && (
@@ -112,7 +113,7 @@ function MemberCard({ member: m, onChange }: { member: Member; onChange: (member
       )}
       {doing === 'logout' && (
         <>
-          <Sub>{m.name}의 기기를 모두 로그아웃시켜요. 아이디와 비밀번호가 없는 사람은 새 초대 링크가 있어야 다시 들어올 수 있어요.</Sub>
+          <Sub>{m.name}의 기기를 모두 로그아웃시켜요. {loginId ? '아이디와 비밀번호로 다시 들어올 수 있어요.' : '아이디가 없어서 새 초대 링크가 있어야 다시 들어올 수 있어요.'}</Sub>
           <Confirm label="로그아웃시키기" busy={busy} onCancel={() => start(undefined)}
             onPress={() => submit(async () => { await adminApi.endLogins(m.id); finish('모든 기기에서 로그아웃시켰어요'); })} />
         </>

@@ -1,9 +1,18 @@
 import { createContext, useContext } from 'react';
 import { ApiError, BASE_URL, type FamilyRequest, type Invitation, type Member, type Spending } from './api';
 
-export type FamilySummary = { id: number; name: string; memberNames: string[] };
+export type FamilySummary = { id: number; name: string; memberNames: string[]; loginIds: string[] };
 
-export type FamilyDetail = { id: number; name: string; members: Member[]; requests: FamilyRequest[]; spending: Spending; letters: Envelope[] };
+export type FamilyDetail = {
+  id: number;
+  name: string;
+  members: Member[];
+  /** 구성원 번호별. 아이디가 없는 사람은 들어 있지 않다. */
+  loginIds: Record<number, string>;
+  requests: FamilyRequest[];
+  spending: Spending;
+  letters: Envelope[];
+};
 
 /** 편지의 겉봉. 내용은 adminApi.letter로 연다. */
 export type Envelope = {

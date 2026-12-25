@@ -165,6 +165,23 @@ class AdminTest extends IntegrationTest {
         assertThat(new AdminCredential("", "", encoder).accepts(blank)).isFalse();
     }
 
+    /** 이름과 구성원이 같은 집이 많아서, 이름만 보면 엉뚱한 집의 링크를 건넬 수 있다. */
+    @Test
+    void 로그인_아이디나_가족_번호로도_찾고_어느_집인지_아이디로_구분한다() {
+        Cookie admin = admin();
+        jdbc.update("INSERT INTO account (member_id, login_id, password_hash) VALUES (?, 'mom_one', 'x')", MOM);
+
+        for (String word : List.of("mom_one", " MOM_ONE ", "1")) {
+            assertThat(mvc.get().uri("/api/admin/families?q={q}", word).cookie(admin)).as(word).bodyJson()
+                    .extractingPath("$[*].loginIds[*]").asArray().containsExactly("mom_one");
+        }
+        assertThat(mvc.get().uri("/api/admin/families?q=mom_").cookie(admin)).bodyJson().extractingPath("$").asArray().isEmpty();
+        assertThat(as(admin, HttpMethod.GET, "/api/admin/families/1?month=" + MONTH)).bodyJson()
+                .extractingPath("$.loginIds['" + MOM + "']").isEqualTo("mom_one");
+        // PostgreSQL이 받지 못하는 글자로 찾아도 500이 아니다
+        assertThat(mvc.get().uri("/api/admin/families?q=%00").cookie(admin)).hasStatusOk();
+    }
+
     @Test
     void 가족이나_구성원의_이름으로_가족을_찾는다() {
         Cookie admin = admin();

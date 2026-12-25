@@ -65,11 +65,11 @@ function MemberCard({ member: m, isMe, canManage, onChange }: {
   const toast = useToast();
   const share = useShare();
   const { familyName } = useMe();
-  const { busy, error, submit } = useSubmit();
+  const [confirming, setConfirming] = useState<'remove' | 'relink' | 'open'>();
+  const { busy, error, submit } = useSubmit(confirming);
   const [invitation, setInvitation] = useState<Invitation & { madeWhen: string | null }>();
   // 아직 쓸 수 있는 링크가 있다는 서버의 답. 그 사이 그 링크로 들어왔으면 버린다
   const [alive, setAlive] = useState<{ message: string; madeWhen: string | null }>();
-  const [confirming, setConfirming] = useState<'remove' | 'relink' | 'open'>();
   const link = invitation && `${WEB_URL}/join#${invitation.token}`;
 
   const change = (visibility: Visibility) => submit(async () => {

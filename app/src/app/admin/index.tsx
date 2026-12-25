@@ -12,7 +12,7 @@ export default function AdminHome() {
 
   return (
     <Screen title="가족 찾기">
-      <Field label="가족이나 구성원의 이름" value={word} onChangeText={setWord} maxLength={50} returnKeyType="search"
+      <Field label="이름, 로그인 아이디, 가족 번호" value={word} onChangeText={setWord} maxLength={50} returnKeyType="search"
         onSubmitEditing={() => setSearched(word)} />
       <Button label="찾기" onPress={() => setSearched(word)} />
       <Found key={searched} word={searched} />
@@ -37,9 +37,10 @@ function Found({ word }: { word: string }) {
             <Card key={f.id}>
               <TextLink label={`${f.name} (${f.id}번)`} onPress={() => router.push(`/admin/${f.id}`)} />
               <Sub>{f.memberNames.join(', ')}</Sub>
+              {f.loginIds.length > 0 && <Sub>아이디 {f.loginIds.join(', ')}</Sub>}
             </Card>
           ))}
-          {data.length === 0 && <Sub>그런 이름의 가족이 없어요.</Sub>}
+          {data.length === 0 && <Sub>찾은 가족이 없어요.</Sub>}
         </Section>
       )}
     </>
