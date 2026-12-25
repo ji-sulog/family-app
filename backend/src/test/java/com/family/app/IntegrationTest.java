@@ -49,7 +49,7 @@ public abstract class IntegrationTest {
 
     @BeforeEach
     void clean() {
-        jdbc.execute("TRUNCATE family_request, allowance_entry, family_expense, spending_change, account, invitation, pin, spring_session CASCADE");
+        jdbc.execute("TRUNCATE letter, family_request, allowance_entry, family_expense, spending_change, account, invitation, pin, spring_session CASCADE");
         jdbc.update("DELETE FROM member WHERE id > 5");
         jdbc.update("DELETE FROM family WHERE id > 2");
         jdbc.update("UPDATE member SET login_version = 0, visibility = CASE id WHEN 3 THEN 'FULL' WHEN 4 THEN 'SHARED_ONLY' END");

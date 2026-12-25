@@ -60,6 +60,24 @@ export type LastChange = { category: string | null; childId: number | null; by: 
 /** seen: 고치기 전에 본 금액, amount: 새 금액. null은 적지 않은 것 */
 export type SpendingChange = { seen: number | null; amount: number | null };
 
+export type LetterBox = 'RECEIVED' | 'SENT';
+
+/** 목록에는 내용이 없다. 봉투를 열어야 읽을 수 있다. */
+export type LetterEnvelope = {
+  id: number;
+  senderId: number;
+  senderName: string;
+  /** 답장이 아니면 null */
+  replyToId: number | null;
+  sentAt: string;
+  /** readAt은 보낸 사람은 모두의 것을, 받은 사람은 자기 것만 본다. */
+  recipients: { memberId: number; name: string; readAt: string | null }[];
+};
+
+export type Letter = LetterEnvelope & { body: string };
+
+export type UnreadLetters = { count: number; senders: string[] };
+
 export class ApiError extends Error {
   constructor(message: string, readonly status: number) {
     super(message);
@@ -150,4 +168,14 @@ export const api = {
   }) => call<Spending>('PUT', `/api/spending/${month}`, body),
   decide: (id: number, decision: 'APPROVED' | 'REJECTED', comment: string) =>
     call<FamilyRequest>('POST', `/api/requests/${id}/decision`, { decision, comment: comment.trim() || null }),
+  letters: (box: LetterBox, before?: number) =>
+    call<{ letters: LetterEnvelope[]; hasMore: boolean }>('GET', `/api/letters?box=${box}${before ? `&before=${before}` : ''}`),
+  unreadLetters: () => call<UnreadLetters>('GET', '/api/letters/unread'),
+  /** 봉투를 연다. 읽음을 남기지 못했으면 내용도 보여주지 않는다. */
+  openLetter: async (id: number) => {
+    await call<void>('POST', `/api/letters/${id}/read`);
+    return call<Letter>('GET', `/api/letters/${id}`);
+  },
+  sendLetter: (body: { idempotencyKey: string; body: string; recipientIds: number[]; replyToId: number | null }) =>
+    call<Letter>('POST', '/api/letters', body),
 };
