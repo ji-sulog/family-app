@@ -99,6 +99,37 @@ class AuthTest extends IntegrationTest {
     }
 
     @Test
+    void 쓸_수_있는_링크가_있으면_누가_만들었는지_알려주고_그대로_둔다() {
+        Cookie mom = createFamily("mom_new");
+        long child = registerChild(mom);
+        long dad = registerDad(mom);
+        Cookie dadPhone = session(join(invite(mom, dad)));
+        String moms = invite(mom, child);
+
+        MvcTestResult refused = requestInvitation(dadPhone, child);
+        assertThat(refused).hasStatus(409);
+        assertThat(detail(refused)).contains("새 엄마 · ").contains("에 만듦");
+        assertThat(open(moms)).hasStatusOk();
+
+        jdbc.update("UPDATE invitation SET expires_at = now() - interval '1 minute'");
+        assertThat(requestInvitation(dadPhone, child)).hasStatusOk();
+    }
+
+    @RepeatedTest(5)
+    void 부모_둘이_동시에_링크를_만들면_먼저_만든_링크가_살아남는다() throws Exception {
+        Cookie mom = createFamily("mom_new");
+        long child = registerChild(mom);
+        long dad = registerDad(mom);
+        Cookie dadPhone = session(join(invite(mom, dad)));
+
+        var results = together(() -> requestInvitation(mom, child), () -> requestInvitation(dadPhone, child));
+
+        assertThat(List.of(status(results.get(0).get()), status(results.get(1).get()))).containsExactlyInAnyOrder(200, 409);
+        MvcTestResult made = status(results.get(0).get()) == 200 ? results.get(0).get() : results.get(1).get();
+        assertThat(join(JsonPath.read(body(made), "$.token"))).hasStatus(204);
+    }
+
+    @Test
     void 링크를_다시_만들면_그_사람의_로그인만_모두_끊긴다() {
         Cookie mom = createFamily("mom_new");
         long child = registerChild(mom);
@@ -121,7 +152,7 @@ class AuthTest extends IntegrationTest {
         long child = registerChild(mom);
         String old = invite(mom, child);
 
-        var results = together(() -> join(old), () -> mvc.post().uri("/api/members/" + child + "/invitation").cookie(mom).exchange());
+        var results = together(() -> join(old), () -> mvc.post().uri("/api/members/" + child + "/invitation?replace=true").cookie(mom).exchange());
 
         MvcTestResult entered = results.get(0).get();
         assertThat(results.get(1).get()).hasStatusOk();
@@ -416,7 +447,7 @@ class AuthTest extends IntegrationTest {
     }
 
     private String invite(Cookie parent, long memberId) {
-        MvcTestResult result = mvc.post().uri("/api/members/" + memberId + "/invitation").cookie(parent).exchange();
+        MvcTestResult result = mvc.post().uri("/api/members/" + memberId + "/invitation?replace=true").cookie(parent).exchange();
         assertThat(result).hasStatusOk();
         return JsonPath.read(body(result), "$.token");
     }

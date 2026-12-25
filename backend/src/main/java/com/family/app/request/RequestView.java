@@ -4,14 +4,17 @@ import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
 
+import com.family.app.member.Member;
+
+/** @param newResult 끝났는데 올린 사람이 아직 결과를 열어보지 않았으면 true. 올린 사람에게만 알려준다. */
 public record RequestView(Long id, RequestType type, String title, String reason, RequestStatus status,
         Long requesterId, String requesterName, Long previousRequestId, Instant createdAt,
-        Long amount, Instant neededBy, List<ApproverView> approvers) {
+        Long amount, Instant neededBy, List<ApproverView> approvers, boolean newResult) {
 
     public record ApproverView(Long memberId, String name, Decision decision, String comment, Instant decidedAt) {
     }
 
-    static RequestView of(FamilyRequest r) {
+    static RequestView of(FamilyRequest r, Member viewer) {
         AllowanceRequest allowance = r.getAllowance();
         return new RequestView(r.getId(), r.getType(), r.getTitle(), r.getReason(), r.getStatus(),
                 r.getRequester().getId(), r.getRequester().getName(), r.getPreviousRequestId(), r.getCreatedAt(),
@@ -22,6 +25,7 @@ public record RequestView(Long id, RequestType type, String title, String reason
                         .sorted(Comparator.comparing(a -> a.getMember().getId()))
                         .map(a -> new ApproverView(a.getMember().getId(), a.getMember().getName(),
                                 a.getDecision(), a.getComment(), a.getDecidedAt()))
-                        .toList());
+                        .toList(),
+                r.hasNewResultFor(viewer));
     }
 }

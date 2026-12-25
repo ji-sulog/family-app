@@ -1,5 +1,6 @@
 package com.family.app.request;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
@@ -7,6 +8,7 @@ import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 import jakarta.persistence.LockModeType;
@@ -21,6 +23,14 @@ interface FamilyRequestRepository extends JpaRepository<FamilyRequest, Long> {
     Optional<FamilyRequest> findByIdempotencyKey(String idempotencyKey);
 
     boolean existsByRequesterIdAndTypeAndStatus(Long requesterId, RequestType type, RequestStatus status);
+
+    @Modifying
+    @Query("""
+            update FamilyRequest r set r.resultSeenAt = :now
+            where r.id = :id and r.requester.id = :memberId and r.resultSeenAt is null
+              and r.status <> com.family.app.request.RequestStatus.PENDING
+            """)
+    void markResultSeen(Long id, Long memberId, Instant now);
 
     @EntityGraph(attributePaths = {"requester", "allowance"})
     @Query("""

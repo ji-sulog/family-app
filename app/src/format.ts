@@ -1,3 +1,5 @@
+import type { LastChange } from './api';
+
 export const won = (amount: number) => `${amount.toLocaleString('ko-KR')}원`;
 
 /** 입력칸에서 숫자만 남긴다. 1억 원보다 큰 값은 서버가 거절하므로 9자리까지만 받는다. */
@@ -33,6 +35,14 @@ export function ago(iso: string) {
   if (minutes < 60 * 24) return `${Math.floor(minutes / 60)}시간 전`;
   const d = new Date(iso);
   return `${d.getMonth() + 1}월 ${d.getDate()}일`;
+}
+
+/** 살림 칸을 마지막으로 고친 기록. amount는 지금 금액이다. 예: 아빠가 고침 · 이전 300,000원 · 12월 25일 13:20 */
+export function changeNote(change: LastChange | undefined, amount: number | null) {
+  if (!change) return undefined;
+  const who = josa(change.by, '이', '가');
+  const what = change.before ? `${amount === null ? '지움' : '고침'} · 이전 ${won(change.before)}` : '적음';
+  return `${who} ${what} · ${dateTime(change.at)}`;
 }
 
 /** 도장에 찍는 날짜. 예: 12.24 */

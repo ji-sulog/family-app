@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { api, ApiError, type Spending, type SpendingChange } from '../../api';
 import { useToast } from '../../components/Toast';
 import { Button, Field, LoadState, Screen, Section, Sub } from '../../components/ui';
-import { comma, digits, monthName, thisMonth, won } from '../../format';
+import { changeNote, comma, digits, monthName, thisMonth, won } from '../../format';
 import { useLoad, useSubmit } from '../../hooks';
 import { useMe } from '../../session';
 
@@ -75,6 +75,7 @@ function Form({ spending }: { spending: Spending }) {
       <Section title="가족 지출 (원)">
         {spending.expenses.map((e) => (
           <Field key={e.category} label={e.label} value={comma(expenses[e.category])} inputMode="numeric" placeholder="아직 안 적었어요"
+            hint={changeNote(spending.lastChanges.find((c) => c.category === e.category), e.amount)}
             onChangeText={(t) => setExpenses((all) => ({ ...all, [e.category]: digits(t) }))} />
         ))}
       </Section>
@@ -82,7 +83,10 @@ function Form({ spending }: { spending: Spending }) {
         <Sub>승인한 요청은 자동으로 더해지니, 정해진 용돈의 한 달 합계만 적어주세요.</Sub>
         {spending.allowances.map((a) => (
           <Field key={a.childId} label={a.name} value={comma(regular[a.childId])} inputMode="numeric" placeholder="0"
-            hint={a.requested > 0 ? `승인된 요청 ${won(a.requested)}은 따로 더해져요.` : undefined}
+            hint={[
+              a.requested > 0 && `승인된 요청 ${won(a.requested)}은 따로 더해져요.`,
+              changeNote(spending.lastChanges.find((c) => c.childId === a.childId), a.regular),
+            ].filter(Boolean).join('\n') || undefined}
             onChangeText={(t) => setRegular((all) => ({ ...all, [a.childId]: digits(t) }))} />
         ))}
       </Section>

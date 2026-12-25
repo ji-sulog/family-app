@@ -78,7 +78,7 @@ class AuthService {
 
     private Invitation usable(Optional<Invitation> invitation) {
         return invitation.filter(i -> !i.isExpired(clock.instant())).orElseThrow(
-                () -> new DomainException(Kind.INVALID, "이미 썼거나 기간이 지난 링크예요. 가족에게 새 링크를 부탁해주세요."));
+                () -> new DomainException(Kind.INVALID, "이미 썼거나, 기간이 지났거나, 새 링크로 바뀐 링크예요. 가장 나중에 받은 링크를 눌러보고, 안 되면 가족에게 새 링크를 부탁해주세요."));
     }
 
     /** 들어올 때마다 숫자 4자리를 새로 정한다. 그래서 잊어버려도 다시 들어오기만 하면 된다. */

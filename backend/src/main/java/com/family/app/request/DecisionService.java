@@ -39,6 +39,6 @@ public class DecisionService {
         if (request.isApproved()) {
             handlers.get(request.getType()).onApproved(request);
         }
-        return RequestView.of(request);
+        return RequestView.of(request, me);
     }
 }

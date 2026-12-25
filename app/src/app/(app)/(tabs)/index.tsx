@@ -20,17 +20,17 @@ export default function Home() {
   const requests = useRequests();
   const month = thisMonth();
   const spending = useLoad(() => api.spending(month), { version: requests.approvedCount });
-  const { data, family, mine, waiting } = requests;
+  const { data, family, mine, results, waiting } = requests;
 
   const alone = me.isParent && family?.length === 1;
   const notJoined = me.isParent ? family?.filter((m) => !m.joined) ?? [] : [];
   // 내가 들어온 뒤, 최근 하루 안에 들어온 가족. 들어온 때는 부모에게만 온다.
   const since = Math.max(Date.now() - DAY_MS, Date.parse(family?.find((m) => m.id === me.id)?.joinedAt ?? '') || 0);
   const arrived = family?.filter((m) => m.joinedAt && Date.parse(m.joinedAt) > since) ?? [];
-  const recent = data?.filter((r) => r.status !== 'PENDING').slice(0, 2) ?? [];
+  const recent = data?.filter((r) => r.status !== 'PENDING' && !r.newResult).slice(0, 2) ?? [];
   const turns = new Set(data?.filter((r) => r.status === 'PENDING').flatMap((r) => r.approvers.filter((a) => !a.decision).map((a) => a.memberId)));
   const title = !data ? '우리 집 살림' : mine.length > 0 ? `도장 기다리는 일이\n${mine.length}건 있어요`
-    : waiting.length > 0 ? `도장을 기다리는\n내 요청이 ${waiting.length}건 있어요` : '오늘은 정할 일이 없어요';
+    : results.length > 0 ? `새로 나온 결과가\n${results.length}건 있어요` : waiting.length > 0 ? `도장을 기다리는\n내 요청이 ${waiting.length}건 있어요` : '오늘은 정할 일이 없어요';
 
   return (
     <Screen title={title} sub={`${me.familyName} · ${me.name}`}
@@ -57,6 +57,13 @@ export default function Home() {
         <Section title="내가 결정할 차례"
           action={mine.length > MAX_CARDS && <TextLink label={`${mine.length}건 모두 보기`} onPress={() => router.push('/requests')} />}>
           {mine.slice(0, MAX_CARDS).map((r) => <RequestCard key={r.id} request={r} />)}
+        </Section>
+      )}
+
+      {results.length > 0 && (
+        <Section title="새로 나온 결과"
+          action={results.length > MAX_CARDS && <TextLink label={`${results.length}건 모두 보기`} onPress={() => router.push('/requests')} />}>
+          {results.slice(0, MAX_CARDS).map((r) => <RequestCard key={r.id} request={r} />)}
         </Section>
       )}
 

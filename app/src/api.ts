@@ -40,6 +40,8 @@ export type FamilyRequest = {
   amount: number | null;
   neededBy: string | null;
   approvers: Approver[];
+  /** 내가 올린 요청이 끝났는데 아직 열어보지 않았다 */
+  newResult: boolean;
 };
 
 export type Spending = {
@@ -48,7 +50,12 @@ export type Spending = {
   expenses: { category: string; label: string; amount: number | null }[];
   allowances: { childId: number; name: string; regular: number; requested: number }[];
   total: number | null;
+  /** 칸마다 마지막으로 고친 기록. 부모에게만 온다. */
+  lastChanges: LastChange[];
 };
+
+/** category나 childId(정기 용돈) 중 하나로 칸이 정해진다. before가 null이면 처음 적은 것 */
+export type LastChange = { category: string | null; childId: number | null; by: string; before: number | null; at: string };
 
 /** seen: 고치기 전에 본 금액, amount: 새 금액. null은 적지 않은 것 */
 export type SpendingChange = { seen: number | null; amount: number | null };
@@ -110,8 +117,10 @@ export const api = {
   registerMember: (body: { name: string; role: Member['role']; birthDate: string | null }) =>
     call<Member[]>('POST', '/api/members', body),
   removeMember: (id: number) => call<Member[]>('DELETE', `/api/members/${id}`),
-  invite: (id: number) => call<Invitation>('POST', `/api/members/${id}/invitation`),
+  /** 아직 쓸 수 있는 링크가 있으면 409. replace면 그 링크를 버리고 새로 만든다. */
+  invite: (id: number, replace: boolean) => call<Invitation>('POST', `/api/members/${id}/invitation?replace=${replace}`),
   request: (id: number) => call<FamilyRequest>('GET', `/api/requests/${id}`),
+  markResultSeen: (id: number) => call<void>('POST', `/api/requests/${id}/seen`),
   members: () => call<Member[]>('GET', '/api/members'),
   requests: () => call<FamilyRequest[]>('GET', '/api/requests'),
   submitAllowance: (body: {

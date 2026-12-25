@@ -42,7 +42,7 @@ public class RequestService {
         try {
             return save.get();
         } catch (DataIntegrityViolationException | DomainException e) {
-            RequestView existing = reader.findByKey(key).orElseThrow(() -> e);
+            RequestView existing = reader.findByKey(me, key).orElseThrow(() -> e);
             if (!existing.requesterId().equals(me.getId())) {
                 throw new DomainException(Kind.CONFLICT, "요청 화면을 다시 열고 올려주세요.");
             }

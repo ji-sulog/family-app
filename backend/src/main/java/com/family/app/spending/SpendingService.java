@@ -1,5 +1,6 @@
 package com.family.app.spending;
 
+import java.time.Clock;
 import java.time.YearMonth;
 import java.util.Arrays;
 import java.util.List;
@@ -25,16 +26,20 @@ import org.springframework.transaction.annotation.Transactional;
 class SpendingService {
 
     private final FamilyExpenseRepository expenses;
+    private final SpendingChangeRepository changes;
     private final AllowanceEntryRepository allowances;
     private final MemberRepository members;
     private final FamilyRepository families;
+    private final Clock clock;
 
-    SpendingService(FamilyExpenseRepository expenses, AllowanceEntryRepository allowances, MemberRepository members,
-            FamilyRepository families) {
+    SpendingService(FamilyExpenseRepository expenses, SpendingChangeRepository changes, AllowanceEntryRepository allowances,
+            MemberRepository members, FamilyRepository families, Clock clock) {
         this.expenses = expenses;
+        this.changes = changes;
         this.allowances = allowances;
         this.members = members;
         this.families = families;
+        this.clock = clock;
     }
 
     @Transactional(readOnly = true)
@@ -46,7 +51,8 @@ class SpendingService {
         // 형제끼리는 서로의 용돈을 보지 못한다
         List<SpendingView.Allowance> visibleAllowances = allowances(me.isParent() ? children(me) : List.of(me), month);
         Long total = seesAll ? total(visible, visibleAllowances) : null;
-        return new SpendingView(month, me.getVisibility(), visible, visibleAllowances, total);
+        return new SpendingView(month, me.getVisibility(), visible, visibleAllowances, total,
+                me.isParent() ? changes.findLast(me.getFamilyId(), month.toString()) : List.of());
     }
 
     @Transactional
@@ -62,6 +68,7 @@ class SpendingService {
         for (SpendingView.Expense now : expenses(me.getFamilyId(), month, List.copyOf(update.expenses().keySet()))) {
             Change change = update.expenses().get(now.category());
             requireUnchanged(now.label(), now.amount(), change.seen(), change.amount());
+            record(me, month, now.category(), null, now.amount(), change.amount());
             if (change.amount() == null) {
                 expenses.remove(me.getFamilyId(), month.toString(), now.category());
             } else {
@@ -72,6 +79,7 @@ class SpendingService {
             Change change = update.regularAllowances().get(now.childId());
             if (change != null) {
                 requireUnchanged(now.name() + " 용돈", now.regular(), orZero(change.seen()), orZero(change.amount()));
+                record(me, month, null, now.childId(), now.regular(), orZero(change.amount()));
                 allowances.upsertRegular(now.childId(), month.toString(), orZero(change.amount()));
             }
         }
@@ -82,6 +90,13 @@ class SpendingService {
         if (!Objects.equals(now, seen) && !Objects.equals(now, amount)) {
             throw new DomainException(Kind.CONFLICT, "그 사이 다른 부모가 %s 칸을 %s으로 고쳤어요. 그래도 내가 적은 대로 바꾸려면 한 번 더 저장해주세요."
                     .formatted(label, now == null ? "빈칸" : "%,d원".formatted(now)));
+        }
+    }
+
+    /** 같은 금액을 다시 보낸 것은 고친 것이 아니므로 남기지 않는다. */
+    private void record(Member me, YearMonth month, ExpenseCategory category, Long childId, Long before, Long after) {
+        if (!Objects.equals(before, after)) {
+            changes.save(new SpendingChange(me, month, category, childId, before, clock.instant()));
         }
     }
 

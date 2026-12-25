@@ -1,9 +1,9 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { api, type Spending } from '../../../api';
+import { api, type LastChange, type Spending } from '../../../api';
 import { Button, Card, IconButton, LoadState, Screen, Section, Sub, TextLink } from '../../../components/ui';
-import { addMonth, monthName, thisMonth, won } from '../../../format';
+import { addMonth, changeNote, monthName, thisMonth, won } from '../../../format';
 import { useLoad } from '../../../hooks';
 import { useRequests } from '../../../requests';
 import { useMe } from '../../../session';
@@ -18,9 +18,10 @@ export default function SpendingScreen() {
 
 function Month({ month, onMonth }: { month: string; onMonth: (month: string) => void }) {
   const router = useRouter();
-  const { isParent } = useMe();
-  const { approvedCount, waiting } = useRequests();
+  const { id, isParent } = useMe();
+  const { approvedCount, waiting, family } = useRequests();
   const asked = waiting.find((r) => r.type === 'VISIBILITY');
+  const siblings = isParent ? [] : family?.filter((m) => m.role === 'CHILD' && m.id !== id) ?? [];
   const { data, error, reload } = useLoad(() => api.spending(month), { version: approvedCount });
   const before = useLoad(() => api.spending(addMonth(month, -1)));
 
@@ -38,7 +39,8 @@ function Month({ month, onMonth }: { month: string; onMonth: (month: string) => 
       <LoadState loaded={!!data} error={error} onRetry={reload} />
       {data && (
         <>
-          {data.total !== null && <Total total={data.total} before={before.data?.total ?? null} />}
+          {data.total !== null && <Total total={data.total} before={before.data?.total ?? null}
+            without={siblings.map((m) => m.name).join(', ')} />}
           <Bars spending={data} isParent={isParent} />
           {isParent && <Button icon="create-outline" label={`${month === thisMonth() ? '이번 달' : monthName(month)} 합계 적기`} onPress={() => router.push(`/spending-form?month=${month}`)} />}
           {data.visibility === 'SHARED_ONLY' && (asked ? (
@@ -53,12 +55,14 @@ function Month({ month, onMonth }: { month: string; onMonth: (month: string) => 
   );
 }
 
-function Total({ total, before }: { total: number; before: number | null }) {
+/** without: 합계에서 뺀 형제의 이름. 부모가 보는 합계와 달라서 알려준다. */
+function Total({ total, before, without }: { total: number; before: number | null; without: string }) {
   const diff = before ? total - before : null;
   return (
     <View style={{ gap: 2 }}>
       <Sub>가족 지출 합계</Sub>
       <Text style={styles.total}>{won(total)}</Text>
+      {without !== '' && <Sub>{without} 용돈은 빼고 더한 금액이에요</Sub>}
       {diff !== null && total > 0 && (
         <Sub>{diff === 0 ? '지난달과 같아요' : `지난달보다 ${won(Math.abs(diff))} ${diff > 0 ? '많아요' : '적어요'}`}</Sub>
       )}
@@ -72,6 +76,9 @@ function Bars({ spending, isParent }: { spending: Spending; isParent: boolean })
   const blank = spending.expenses.filter((e) => e.amount === null);
   const allowances = spending.allowances.map((a) => ({ ...a, sum: a.regular + a.requested }));
   const max = Math.max(1, ...written.map((e) => e.amount!), ...allowances.map((a) => a.sum));
+  const last = (category: string) => spending.lastChanges.find((c) => c.category === category);
+  // 처음 적은 것까지 다 보여주면 길어져서, 고친 칸만 알려준다
+  const edited = (change: LastChange | undefined, amount: number | null) => (change?.before ? changeNote(change, amount) : undefined);
   const share = (sum: number) => (spending.total ? Math.round((sum / spending.total) * 100) : null);
 
   return (
@@ -79,6 +86,7 @@ function Bars({ spending, isParent }: { spending: Spending; isParent: boolean })
       <Section title={isParent ? '용돈' : '내 용돈'}>
         {allowances.map((a) => {
           const percent = share(a.sum);
+          const note = edited(spending.lastChanges.find((c) => c.childId === a.childId), a.regular);
           return (
             <Card key={a.childId} tone="soft">
               <Bar label={isParent ? a.name : '이번 달'} amount={a.sum} max={max} color={colors.yellow} strong />
@@ -86,6 +94,7 @@ function Bars({ spending, isParent }: { spending: Spending; isParent: boolean })
                 정기 {won(a.regular)} · 승인된 요청 {won(a.requested)}
                 {percent !== null && percent > 0 ? ` · 가족\u00a0지출의\u00a0${percent}%` : ''}
               </Sub>
+              {note && <Sub>정기 용돈은 {note}</Sub>}
             </Card>
           );
         })}
@@ -93,15 +102,16 @@ function Bars({ spending, isParent }: { spending: Spending; isParent: boolean })
       </Section>
       <Section title={spending.visibility === 'SHARED_ONLY' ? '가족 공동 지출' : '가족 지출'}>
         <Card>
-          {written.map((e) => <Bar key={e.category} label={e.label} amount={e.amount!} max={max} color={colors.bar} />)}
+          {written.map((e) => <Bar key={e.category} label={e.label} amount={e.amount!} max={max} color={colors.bar} note={edited(last(e.category), e.amount)} />)}
           {blank.length > 0 && <Sub>아직 안 적었어요: {blank.map((e) => e.label).join(', ')}</Sub>}
+          {blank.filter((e) => last(e.category)?.before).map((e) => <Sub key={e.category}>{e.label}: {edited(last(e.category), null)}</Sub>)}
         </Card>
       </Section>
     </>
   );
 }
 
-function Bar({ label, amount, max, color, strong }: { label: string; amount: number; max: number; color: string; strong?: boolean }) {
+function Bar({ label, amount, max, color, strong, note }: { label: string; amount: number; max: number; color: string; strong?: boolean; note?: string }) {
   return (
     <View style={{ gap: 6 }}>
       <View style={styles.pair}>
@@ -109,6 +119,7 @@ function Bar({ label, amount, max, color, strong }: { label: string; amount: num
         <Text style={[styles.text, styles.strong]}>{won(amount)}</Text>
       </View>
       <View style={[styles.bar, { width: `${(amount / max) * 100}%`, backgroundColor: color }, amount === 0 && { minWidth: 0 }]} />
+      {note && <Sub>{note}</Sub>}
     </View>
   );
 }

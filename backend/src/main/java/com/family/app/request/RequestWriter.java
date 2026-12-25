@@ -55,7 +55,7 @@ class RequestWriter {
     }
 
     private RequestView save(FamilyRequest request) {
-        return RequestView.of(requests.saveAndFlush(request));
+        return RequestView.of(requests.saveAndFlush(request), request.getRequester());
     }
 
     private List<Member> parentsOf(Member child) {

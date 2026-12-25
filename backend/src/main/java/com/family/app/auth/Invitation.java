@@ -16,12 +16,21 @@ class Invitation {
     @JdbcTypeCode(SqlTypes.CHAR)
     private String codeHash;
     private Instant expiresAt;
+    private Long issuedBy;
 
     protected Invitation() {
     }
 
     Long getMemberId() {
         return memberId;
+    }
+
+    Instant getExpiresAt() {
+        return expiresAt;
+    }
+
+    Long getIssuedBy() {
+        return issuedBy;
     }
 
     boolean isExpired(Instant now) {

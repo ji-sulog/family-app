@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { FamilyRequest } from '../api';
-import { ago, dateTime, won } from '../format';
+import { ago, dateTime, josa, won } from '../format';
 import { useRequests } from '../requests';
 import { colors } from '../theme';
 import { useDecide } from './DecisionSheet';
@@ -15,6 +15,20 @@ export const TYPE: Record<FamilyRequest['type'], { icon: IconName; label: string
   VISIBILITY: { icon: 'eye-outline', label: '공개 범위' },
   AGENDA: { icon: 'chatbubbles-outline', label: '의제' },
 };
+
+/** 다시 올린 요청이면 지난번에 누가 왜 반려했는지 알려준다. 지난 요청을 볼 수 없는 사람에게는 이유가 보이지 않는다. */
+export function RetryNote({ request: r }: { request: FamilyRequest }) {
+  const { data } = useRequests();
+  if (!r.previousRequestId) return null;
+  const previous = data?.find((p) => p.id === r.previousRequestId);
+  const rejection = previous?.approvers.find((a) => a.decision === 'REJECTED');
+  return (
+    <Text style={styles.retry} numberOfLines={3}>
+      <Text style={styles.strong}>다시 올린 요청</Text>
+      {previous && rejection && ` · ${josa(rejection.name, '이', '가')}${previous.amount != null ? ` ${won(previous.amount)}` : ''} 반려: ${rejection.comment}`}
+    </Text>
+  );
+}
 
 /** 요청 종류가 달라도 같은 카드다. 내 차례면 카드에서 바로 결정한다. */
 export function RequestCard({ request: r }: { request: FamilyRequest }) {
@@ -33,6 +47,7 @@ export function RequestCard({ request: r }: { request: FamilyRequest }) {
           <Text style={styles.meta}>{r.requesterName} · {TYPE[r.type].label} · {ago(r.createdAt)}</Text>
           <Text style={styles.title}>{r.amount != null ? won(r.amount) : r.title}</Text>
           <Text style={styles.reason} numberOfLines={2}>{r.reason}</Text>
+          {r.status === 'PENDING' && <RetryNote request={r} />}
           {r.neededBy && r.status === 'PENDING' && <Text style={styles.due}>{dateTime(r.neededBy)}까지 필요해요</Text>}
           {r.type === 'AGENDA' && r.status === 'PENDING' && <Sub>{r.approvers.length}명 중 {done}명 승인</Sub>}
         </View>
@@ -57,6 +72,8 @@ const styles = StyleSheet.create({
   meta: { color: colors.sub, fontSize: 13, lineHeight: 18 },
   title: { color: colors.ink, fontSize: 19, lineHeight: 26, fontWeight: '800', letterSpacing: -0.3 },
   reason: { color: colors.ink, fontSize: 15, lineHeight: 22 },
+  retry: { color: colors.sub, fontSize: 14, lineHeight: 21, marginTop: 2 },
+  strong: { fontWeight: '700' },
   due: { color: colors.ink, fontSize: 14, fontWeight: '700', marginTop: 2 },
   waiting: { color: colors.ink, backgroundColor: colors.sand, fontSize: 13, fontWeight: '700', paddingHorizontal: 9, paddingVertical: 4, borderRadius: 12, overflow: 'hidden' },
   actions: { flexDirection: 'row', gap: 10 },
