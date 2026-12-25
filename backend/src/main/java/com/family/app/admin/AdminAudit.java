@@ -19,7 +19,7 @@ class AdminAudit {
     @Enumerated(EnumType.STRING)
     private AdminAction action;
     private Long familyId;
-    /** 구성원의 번호. 가족을 열어본 것이면 null이다. */
+    /** 구성원의 번호. 편지를 연 것이면 편지의 번호이고, 가족을 열어본 것이면 null이다. */
     private Long targetId;
     private Instant at;
 

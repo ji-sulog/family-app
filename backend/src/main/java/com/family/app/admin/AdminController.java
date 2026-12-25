@@ -6,6 +6,7 @@ import java.util.List;
 import com.family.app.admin.AdminAuditRepository.AuditView;
 import com.family.app.admin.AdminService.FamilySummary;
 import com.family.app.admin.AdminService.FamilyView;
+import com.family.app.admin.AdminService.LetterBody;
 import com.family.app.auth.InvitationService.InvitationView;
 import com.family.app.member.MemberService.MemberView;
 
@@ -49,6 +50,11 @@ class AdminController {
     @GetMapping("/families/{id}")
     FamilyView open(@PathVariable Long id, @RequestParam YearMonth month) {
         return service.open(id, month);
+    }
+
+    @GetMapping("/letters/{id}")
+    LetterBody openLetter(@PathVariable Long id) {
+        return service.openLetter(id);
     }
 
     @PutMapping("/members/{id}/name")
