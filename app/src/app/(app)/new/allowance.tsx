@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { api, type FamilyRequest } from '../../../api';
 import { RequestForm, WithPrevious } from '../../../components/RequestForm';
 import { Chip, Field, Label, Row } from '../../../components/ui';
+import { useDraft } from '../../../drafts';
 import { comma, dateTime, digits, won } from '../../../format';
 import { useMe } from '../../../session';
 
@@ -27,12 +28,12 @@ export default function NewAllowance() {
 }
 
 function Form({ previous }: { previous?: FamilyRequest }) {
-  const [amount, setAmount] = useState(previous?.amount ? String(previous.amount) : '');
-  const [reason, setReason] = useState(previous?.reason ?? '');
+  const [amount, setAmount] = useDraft('amount', previous?.amount ? String(previous.amount) : '');
+  const [reason, setReason] = useDraft('reason', previous?.reason ?? '');
   // 앞 요청에서 고른 때가 아직 남아 있으면 그대로 고를 수 있다
   const [before] = useState(() => (previous?.neededBy && new Date(previous.neededBy) > new Date() ? previous.neededBy : null));
-  const [day, setDay] = useState<number | 'before' | null>(before ? 'before' : null); // null이면 상관없음
-  const [hour, setHour] = useState(15);
+  const [day, setDay] = useDraft<number | 'before' | null>('day', before ? 'before' : null); // null이면 상관없음
+  const [hour, setHour] = useDraft('hour', 15);
 
   const pickDay = (next: number) => {
     const left = hoursLeft(next);
@@ -42,7 +43,8 @@ function Form({ previous }: { previous?: FamilyRequest }) {
 
   return (
     <RequestForm title={TITLE} sub="부모님 중 한 분이 승인하면 돼요." previous={previous}
-      missing={(!(Number(amount) > 0) && '얼마가 필요한지 적어주세요.') || (!reason.trim() && '어디에 쓸지 적어주세요.')}
+      missing={(!(Number(amount) > 0) && '얼마가 필요한지 적어주세요.') || (!reason.trim() && '어디에 쓸지 적어주세요.')
+        || (typeof day === 'number' && at(day, hour) <= new Date() && '고른 시각이 지났어요. 언제까지 필요한지 다시 골라주세요.')}
       send={(draft) => api.submitAllowance({
         ...draft,
         amount: Number(amount),

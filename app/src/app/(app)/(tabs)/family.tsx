@@ -6,7 +6,7 @@ import { Avatar } from '../../../components/Avatar';
 import { Dojangi } from '../../../components/Dojangi';
 import { useToast } from '../../../components/Toast';
 import { Button, Card, Chip, ErrorText, Label, LoadState, Row, Screen, Section, Sub, TextLink } from '../../../components/ui';
-import { dateTime, josa } from '../../../format';
+import { dateTime, josa, MORE_WHEN_FULL } from '../../../format';
 import { useSubmit } from '../../../hooks';
 import { useRequests } from '../../../requests';
 import { useMe, useSession } from '../../../session';
@@ -69,11 +69,12 @@ function MemberCard({ member: m, isMe, canManage, onChange }: {
   const [invitation, setInvitation] = useState<Invitation & { madeWhen: string | null }>();
   // 아직 쓸 수 있는 링크가 있다는 서버의 답. 그 사이 그 링크로 들어왔으면 버린다
   const [alive, setAlive] = useState<{ message: string; madeWhen: string | null }>();
-  const [confirming, setConfirming] = useState<'remove' | 'relink'>();
+  const [confirming, setConfirming] = useState<'remove' | 'relink' | 'open'>();
   const link = invitation && `${WEB_URL}/join#${invitation.token}`;
 
   const change = (visibility: Visibility) => submit(async () => {
     onChange(await api.changeVisibility(m.id, visibility));
+    setConfirming(undefined);
     toast(`${m.name}에게 보이는 범위를 바꿨어요`);
   });
 
@@ -106,9 +107,23 @@ function MemberCard({ member: m, isMe, canManage, onChange }: {
           <Row>
             {OPTIONS.map((o) => (
               <Chip key={o.value} label={o.label} selected={m.visibility === o.value}
-                onPress={() => { if (m.visibility !== o.value) void change(o.value); }} />
+                onPress={() => {
+                  if (m.visibility === o.value) setConfirming(undefined);
+                  else if (o.value === 'FULL') setConfirming('open');
+                  else void change(o.value);
+                }} />
             ))}
           </Row>
+          {confirming === 'open' && m.visibility !== 'FULL' && (
+            <>
+              <Text style={styles.name}>{m.name}에게 모두 보여줄까요?</Text>
+              <Sub>{MORE_WHEN_FULL}도 보여요. 나중에 다시 바꿀 수 있어요.</Sub>
+              <View style={styles.buttons}>
+                <Button kind="plain" label="그만두기" disabled={busy} onPress={() => setConfirming(undefined)} />
+                <Button label="모두 보여주기" busy={busy} onPress={() => change('FULL')} />
+              </View>
+            </>
+          )}
           <Sub>
             나이 기준 추천: {OPTIONS.find((o) => o.value === m.recommendedVisibility)?.label}
             {m.recommendedVisibility === 'FULL' ? '. 중학생이 되면 가족 살림을 함께 보는 동반자가 될 수 있어요.' : ''}

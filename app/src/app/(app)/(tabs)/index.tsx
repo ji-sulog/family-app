@@ -39,7 +39,7 @@ export default function Home() {
       header={(
         <View style={styles.actions}>
           {!me.isParent && <Button icon="wallet-outline" label="용돈 요청" onPress={() => router.push('/new/allowance')} />}
-          <Button kind="plain" icon="chatbubbles-outline" label="의제 올리기" onPress={() => router.push('/new/agenda')} />
+          <Button kind="plain" icon="chatbubbles-outline" label="가족에게 물어보기" onPress={() => router.push('/new/agenda')} />
         </View>
       )}
     >
@@ -99,7 +99,7 @@ export default function Home() {
 
       {data?.length === 0 && !alone && (
         <Empty title="조용한 하루네요">
-          {me.isParent ? '요청이 올라오면 바로 알려줄게요. 같이 정하고 싶은 일은 의제로 올려보세요.' : '필요한 게 생기면 언제든 편하게 올려보세요.'}
+          {me.isParent ? '요청이 올라오면 여기에 보여줄게요. 같이 정하고 싶은 일은 가족에게 물어보세요.' : '필요한 게 생기면 언제든 편하게 올려보세요.'}
         </Empty>
       )}
     </Screen>

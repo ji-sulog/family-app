@@ -112,6 +112,10 @@ class AuthService {
         return new DomainException(Kind.UNAUTHENTICATED, "다섯 번 틀려서 로그아웃했어요. 다시 들어와서 번호를 새로 정해주세요.");
     }
 
+    boolean hasPassword(Member me) {
+        return members.hasPassword(me.getId());
+    }
+
     /** 실패 횟수를 남겨야 하므로 트랜잭션을 걸지 않는다. 예외로 롤백되면 횟수도 사라진다. */
     LoginMember login(AuthRequests.Login cmd) {
         Optional<Account> found = accounts.findByLoginId(cmd.loginId().strip().toLowerCase());

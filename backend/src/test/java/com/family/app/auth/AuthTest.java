@@ -199,6 +199,23 @@ class AuthTest extends IntegrationTest {
     }
 
     @Test
+    void 번호를_잊었을_때_아이디로_돌아올_수_있는지_잠긴_채로도_알려준다() {
+        Cookie mom = createFamily("mom_new");
+        Cookie child = session(join(invite(mom, registerChild(mom))));
+        leaveFor(mom, 6);
+        leaveFor(child, 6);
+
+        assertThat(wayBack(mom)).bodyJson().extractingPath("$.hasPassword").isEqualTo(true);
+        assertThat(wayBack(child)).bodyJson().extractingPath("$.hasPassword").isEqualTo(false);
+        assertThat(me(child)).hasStatus(423);
+        assertThat(mvc.get().uri("/api/auth/way-back")).hasStatus(401);
+    }
+
+    private MvcTestResult wayBack(Cookie phone) {
+        return mvc.get().uri("/api/auth/way-back").cookie(phone).exchange();
+    }
+
+    @Test
     void 번호를_다섯_번_틀리면_모든_기기에서_로그아웃된다() {
         Cookie first = createFamily("mom_new");
         Cookie second = session(login("mom_new", PASSWORD));

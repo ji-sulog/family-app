@@ -17,7 +17,7 @@ import { Text } from '../../../components/Text';
 const RULE = {
   ALLOWANCE: '부모님 중 한 분이 승인하면 통과돼요.',
   VISIBILITY: '부모님 중 한 분이 승인하면 바로 넓어져요.',
-  AGENDA: '고른 사람이 모두 승인해야 통과돼요. 한 명이라도 반려하면 끝나요.',
+  AGENDA: '고른 사람이 모두 승인해야 통과돼요. 한 명이라도 거절하면 끝나요.',
 };
 const APPROVED_FOR_PARENT = {
   VISIBILITY: '이제 가족의 모든 지출을 함께 봐요.',
@@ -36,7 +36,7 @@ function approvedText(r: FamilyRequest, me: { id: number; isParent: boolean }) {
     : `돈은 승인한 ${josa(approver.name, '이', '가')} 보낼 차례예요.`}`;
 }
 const FORM = { ALLOWANCE: 'allowance', VISIBILITY: 'visibility', AGENDA: 'agenda' };
-const STATUS = { PENDING: '기다리는 중', APPROVED: '승인됐어요', REJECTED: '반려됐어요' };
+const STATUS = { PENDING: '기다리는 중', APPROVED: '승인됐어요', REJECTED: '거절됐어요' };
 
 export default function RequestScreen() {
   const id = Number(useLocalSearchParams<{ id: string }>().id);
@@ -70,7 +70,7 @@ export default function RequestScreen() {
       sub={`${r.requesterName} · ${TYPE[r.type].label} · ${STATUS[r.status]}`}
       footer={isMyTurn(r) ? (
         <>
-          <Button kind="plain" label="반려" onPress={() => decide(r, 'REJECTED')} />
+          <Button kind="plain" label="거절" onPress={() => decide(r, 'REJECTED')} />
           <Button label="승인" onPress={() => decide(r, 'APPROVED')} />
         </>
       ) : canRetry(r) ? (
@@ -81,7 +81,7 @@ export default function RequestScreen() {
         <Notice mood="yay" title="도장 꾹! 승인됐어요"
           text={approvedText(r, me)} />
       )}
-      {canRetry(r) && <Notice mood="oops" title="이번에는 반려됐어요" text="이유를 읽어보고 고쳐서 다시 올릴 수 있어요." />}
+      {canRetry(r) && <Notice mood="oops" title="이번에는 거절됐어요" text="이유를 읽어보고 고쳐서 다시 올릴 수 있어요." />}
 
       <View style={{ gap: 10 }}>
         <ApprovalBox request={r} />
@@ -90,7 +90,7 @@ export default function RequestScreen() {
         {r.status === 'PENDING' && r.requesterId === me.id && (
           // 형제가 함께 있는 방에 보낼 수 있어서 금액과 이유는 넣지 않는다
           <Button kind="plain" icon="paper-plane-outline" label="메신저로 알리기"
-            onPress={() => share(`${josa(me.name, '이', '가')} ${r.type === 'AGENDA' ? '의제를' : `${TYPE[r.type].label} 요청을`} 올렸어요. 확인해주세요.\n${WEB_URL}/request/${r.id}`,
+            onPress={() => share(`${josa(me.name, '이', '가')} ${r.type === 'AGENDA' ? '같이 정할 일을' : `${TYPE[r.type].label} 요청을`} 올렸어요. 확인해주세요.\n${WEB_URL}/request/${r.id}`,
               '복사하지 못했어요. 가족에게 직접 알려주세요')} />
         )}
       </View>
@@ -108,7 +108,7 @@ export default function RequestScreen() {
           {comments.map((a) => (
             <Card key={a.memberId}>
               <Text style={styles.reason}>{a.comment}</Text>
-              <Sub>{a.name} · {a.decision === 'APPROVED' ? '승인' : '반려'} · {dateTime(a.decidedAt!)}</Sub>
+              <Sub>{a.name} · {a.decision === 'APPROVED' ? '승인' : '거절'} · {dateTime(a.decidedAt!)}</Sub>
             </Card>
           ))}
         </Section>
@@ -116,7 +116,7 @@ export default function RequestScreen() {
 
       {(r.previousRequestId || next) && (
         <View style={{ gap: 12 }}>
-          {r.previousRequestId && <TextLink label="앞서 반려된 요청 보기" onPress={() => router.push(`/request/${r.previousRequestId}`)} />}
+          {r.previousRequestId && <TextLink label="앞서 거절된 요청 보기" onPress={() => router.push(`/request/${r.previousRequestId}`)} />}
           {next && <TextLink label="다시 올린 요청 보기" onPress={() => router.push(`/request/${next.id}`)} />}
         </View>
       )}
