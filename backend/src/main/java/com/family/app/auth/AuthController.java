@@ -63,13 +63,16 @@ class AuthController {
         req.getSession().setAttribute(JOINED_AT, clock.millis());
     }
 
-    /** @param needsCurrent 지금 비밀번호를 먼저 넣어야 하는지 */
-    record PasswordView(boolean needsCurrent) {
+    /**
+     * @param needsCurrent 지금 비밀번호를 먼저 넣어야 하는지
+     * @param loginId 아이디까지 잊었으면 비밀번호를 새로 정해도 다음에 못 들어온다. 비밀번호가 없는 사람은 null
+     */
+    record PasswordView(boolean needsCurrent, String loginId) {
     }
 
     @GetMapping("/api/password")
     PasswordView password(@CurrentMember Member me, HttpServletRequest req) {
-        return new PasswordView(!justJoined(req));
+        return new PasswordView(!justJoined(req), authService.loginId(me));
     }
 
     @PutMapping("/api/password")

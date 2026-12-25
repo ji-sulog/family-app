@@ -1,4 +1,4 @@
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError } from './api';
 import { useSession } from './session';
@@ -47,6 +47,14 @@ export function useLoad<T>(load: () => Promise<T>, { version, evenLocked }: { ve
   // 서버가 거절한 것이 아니라 연결이 안 된 것이면 다시 해볼 만하다
   const canRetry = !(failure instanceof ApiError && failure.status >= 400 && failure.status < 500);
   return { data, error: failure?.message, canRetry, reload };
+}
+
+/** 보내는 사이에 다른 화면으로 갔으면 옮기지 않는다. 거기서 쓰던 것을 두고 끌려가게 된다. */
+export function useMoveIfHere() {
+  const navigation = useNavigation();
+  return (move: () => void) => {
+    if (navigation.isFocused()) move();
+  };
 }
 
 /** 버튼 하나의 전송 상태. 보내는 동안 busy라 두 번 눌리지 않는다. 여러 일을 함께 쓰면 doing을 넘긴다. 하던 일이 바뀌면 지난 오류를 지운다. */

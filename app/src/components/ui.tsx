@@ -174,6 +174,9 @@ export function Field({ label, hint, big, ...input }: { label: string; hint?: st
         ]}
       />
       {hint && <Sub id={hintId}>{hint}</Sub>}
+      {input.multiline && !!input.maxLength && (input.value?.length ?? 0) >= input.maxLength && (
+        <ErrorText>{`${input.maxLength.toLocaleString('ko-KR')}자를 다 썼어요. 더 적은 글은 들어가지 않아요.`}</ErrorText>
+      )}
     </View>
   );
 }

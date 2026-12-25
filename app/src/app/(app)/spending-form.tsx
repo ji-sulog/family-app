@@ -4,7 +4,7 @@ import { useToast } from '../../components/Toast';
 import { Button, Field, LoadState, Screen, Section, Sub } from '../../components/ui';
 import { DraftForm, RestoredNote, useDiscardDraft, useDraft } from '../../drafts';
 import { addMonth, changeNote, comma, digits, monthName, thisMonth, won } from '../../format';
-import { useLoad, useSubmit } from '../../hooks';
+import { useLoad, useMoveIfHere, useSubmit } from '../../hooks';
 import { useMe } from '../../session';
 
 const toText = (amount: number | null) => (amount === null ? '' : String(amount));
@@ -62,6 +62,7 @@ function Form({ spending }: { spending: Spending }) {
     && spending.allowances.some((now) => now.childId === a.childId)) ?? [];
   const fillRegular = () => lastRegular.forEach((a) => write('regular', a.childId, String(a.regular)));
   const { busy, error, submit } = useSubmit();
+  const moveIfHere = useMoveIfHere();
   const requested = spending.allowances.reduce((sum, a) => sum + a.requested, 0);
   const total = [...Object.values(expenses), ...Object.values(regular)].reduce((sum, v) => sum + Number(v), requested);
 
@@ -81,8 +82,7 @@ function Form({ spending }: { spending: Spending }) {
     }
     discardDraft();
     toast('저장했어요');
-    if (router.canGoBack()) router.back();
-    else router.replace('/spending');
+    moveIfHere(() => (router.canGoBack() ? router.back() : router.replace('/spending')));
   });
 
   return (

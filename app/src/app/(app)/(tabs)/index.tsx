@@ -102,7 +102,7 @@ export default function Home() {
       )}
 
       {recent.length > 0 && (
-        <Section title="최근에 끝난 일" action={<TextLink label="모두 보기" onPress={() => router.push('/requests')} />}>
+        <Section title="최근에 끝난 일" action={<TextLink label="요청 모두 보기" onPress={() => router.push('/requests')} />}>
           {recent.map((r) => <RequestCard key={r.id} request={r} />)}
         </Section>
       )}
@@ -114,7 +114,7 @@ export default function Home() {
       )}
 
       {photos.data && (
-        <Section title="우리 집 사진" action={photos.data.photos.length > 0 && <TextLink label="모두 보기" onPress={() => router.push('/photos')} />}>
+        <Section title="우리 집 사진" action={photos.data.photos.length > 0 && <TextLink label="사진 모두 보기" onPress={() => router.push('/photos')} />}>
           {photos.data.photos.length > 0 && (
             <View style={styles.photos}>
               {photos.data.photos.slice(0, MAX_CARDS).map((p) => <PhotoThumb key={p.id} photo={p} style={styles.photo} />)}

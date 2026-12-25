@@ -421,6 +421,7 @@ class AuthTest extends IntegrationTest {
 
         Cookie back = session(join(invite(dad, idOf(mom))));
         assertThat(password(back)).bodyJson().extractingPath("$.needsCurrent").isEqualTo(false);
+        assertThat(password(back)).bodyJson().extractingPath("$.loginId").isEqualTo("mom_new");
         MvcTestResult changed = changePassword(back, "null", "brand-new1");
         assertThat(changed).hasStatus(204);
         assertThat(login("mom_new", "brand-new1")).hasStatus(204);

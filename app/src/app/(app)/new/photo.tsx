@@ -2,30 +2,34 @@ import { randomUUID } from 'expo-crypto';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { launchImageLibraryAsync } from 'expo-image-picker';
 import { useRouter } from 'expo-router';
-import { Image, StyleSheet, View } from 'react-native';
+import { Image, Platform, StyleSheet, View } from 'react-native';
 import { api } from '../../../api';
 import { useToast } from '../../../components/Toast';
 import { Button, Field, Screen } from '../../../components/ui';
 import { DraftForm, RestoredNote, useDiscardDraft, useDraft } from '../../../drafts';
-import { useSubmit } from '../../../hooks';
+import { useMoveIfHere, useSubmit } from '../../../hooks';
 import { colors } from '../../../theme';
 
-const LONG_SIDE = 1600;
+/** 긴 쪽이 아니라 넓이로 줄인다. 긴 쪽으로 줄이면 세로로 긴 캡처의 글씨가 뭉개진다. */
+const MAX_PIXELS = 1600 * 1600;
 const MAX_CAPTION = 200;
 
-type Picked = { jpeg: string; width: number; height: number };
+type Picked = { jpeg: string };
 
-/** 고르지 않고 닫으면 undefined. 긴 쪽을 줄여 JPEG로 바꾼다. 아이폰의 HEIC도 JPEG가 된다. */
+/** 고르지 않고 닫으면 undefined. 줄여서 JPEG로 바꾼다. 아이폰의 HEIC도 JPEG가 된다. */
 async function pick(): Promise<Picked | undefined> {
   const [asset] = (await launchImageLibraryAsync({ mediaTypes: ['images'] })).assets ?? [];
   if (!asset) return undefined;
   try {
     const image = ImageManipulator.manipulate(asset.uri);
-    if (Math.max(asset.width, asset.height) > LONG_SIDE) {
-      image.resize(asset.width > asset.height ? { width: LONG_SIDE } : { height: LONG_SIDE });
-    }
-    const { base64, width, height } = await (await image.renderAsync()).saveAsync({ base64: true, compress: 0.8, format: SaveFormat.JPEG });
-    return { jpeg: base64!, width, height };
+    const scale = Math.min(1, Math.sqrt(MAX_PIXELS / (asset.width * asset.height)));
+    const size = { width: Math.max(1, Math.round(asset.width * scale)), height: Math.max(1, Math.round(asset.height * scale)) };
+    if (scale < 1) image.resize(size);
+    // JPEG에는 투명이 없어서 그대로 두면 검게 바뀐다. 흰 바탕을 깐다
+    // shortcut: 이 기능은 웹에만 있다. 앱에서도 투명한 그림을 자주 올리면 서버가 PNG를 받아 흰 바탕에 그리게 한다
+    if (Platform.OS === 'web') image.extent({ ...size, backgroundColor: '#FFFFFF' });
+    const { base64 } = await (await image.renderAsync()).saveAsync({ base64: true, compress: 0.8, format: SaveFormat.JPEG });
+    return { jpeg: base64! };
   } catch {
     throw new Error('이 사진은 읽을 수 없어요. 다른 사진을 골라주세요.');
   }
@@ -45,6 +49,7 @@ function Form() {
   const [caption, setCaption] = useDraft('caption', '');
   const { busy, error, submit } = useSubmit();
   const picking = useSubmit();
+  const moveIfHere = useMoveIfHere();
 
   const choose = () => picking.submit(async () => {
     const next = await pick();
@@ -59,7 +64,7 @@ function Form() {
     const sent = await api.uploadPhoto({ idempotencyKey, caption: caption.trim(), jpeg: picked!.jpeg });
     discard();
     toast(sent.caption === caption.trim() ? '가족에게 보여줬어요' : '앞서 이미 올라갔어요. 한마디는 처음 적은 대로예요', 'yay');
-    router.replace('/photos');
+    moveIfHere(() => router.replace('/photos'));
   });
 
   return (
@@ -69,7 +74,7 @@ function Form() {
       <RestoredNote />
       {picked && (
         <Image source={{ uri: `data:image/jpeg;base64,${picked.jpeg}` }} accessibilityLabel="고른 사진"
-          style={[styles.preview, { aspectRatio: picked.width / picked.height }]} />
+          resizeMode="contain" style={styles.preview} />
       )}
       <View style={{ flexDirection: 'row' }}>
         <Button kind="plain" icon="image-outline" label={picked ? '다른 사진 고르기' : '사진 고르기'} busy={picking.busy} disabled={busy} onPress={choose} />
@@ -81,5 +86,6 @@ function Form() {
 }
 
 const styles = StyleSheet.create({
-  preview: { width: '100%', borderRadius: 18, backgroundColor: colors.sand },
+  // 세로로 긴 사진도 한마디 칸을 화면 밖으로 밀어내지 않게 한다
+  preview: { width: '100%', height: 280, borderRadius: 18, backgroundColor: colors.sand },
 });

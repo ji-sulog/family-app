@@ -129,7 +129,7 @@ async function send(method: string, path: string, body?: unknown): Promise<Respo
     throw new ApiError('서버에 연결할 수 없어요. 잠시 뒤 다시 해주세요.', 0);
   }
   if (!response.ok) {
-    if (response.status === 401 && !path.startsWith('/api/auth/')) onStopped('guest');
+    if (response.status === 401 && !path.startsWith('/api/auth/') && path !== '/api/me') onStopped('guest');
     if (response.status === 423) onStopped('locked');
     if (response.status === 412) onStopped('switched');
     const problem = await response.json().catch(() => null);
@@ -163,7 +163,7 @@ export const api = {
   openInvitation: (token: string) => call<{ familyName: string; name: string; lastJoinedAt: string | null }>('POST', '/api/auth/invitation', { token }),
   join: (body: { token: string; pin: string }) => call<void>('POST', '/api/auth/join', body),
   /** 지금 비밀번호를 먼저 넣어야 하는지. 새 링크로 막 들어왔으면 묻지 않는다. */
-  password: () => call<{ needsCurrent: boolean }>('GET', '/api/password'),
+  password: () => call<{ needsCurrent: boolean; loginId: string }>('GET', '/api/password'),
   changePassword: (body: { current: string | null; password: string }) => call<void>('PUT', '/api/password', body),
   /** 번호를 잊었을 때 아이디로 다시 들어올 수 있는지. 잠겨 있어도 답한다. */
   wayBack: () => call<{ hasPassword: boolean }>('GET', '/api/auth/way-back'),

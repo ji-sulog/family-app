@@ -120,6 +120,10 @@ class AuthService {
         return members.hasPassword(me.getId());
     }
 
+    String loginId(Member me) {
+        return accounts.findById(me.getId()).map(Account::getLoginId).orElse(null);
+    }
+
     /** 실패 횟수를 남겨야 하므로 트랜잭션을 걸지 않는다. 예외로 롤백되면 횟수도 사라진다. */
     LoginMember login(AuthRequests.Login cmd) {
         Optional<Account> found = accounts.findByLoginId(cmd.loginId().strip().toLowerCase());

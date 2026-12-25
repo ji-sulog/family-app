@@ -6,6 +6,8 @@ type Session = {
   status: 'loading' | 'guest' | 'locked' | 'ready' | 'error';
   me: Me | null;
   error?: string;
+  /** 스스로 나간 것이 아니라 쓰던 중에 끊겼다. 로그인 화면이 까닭을 알려준다. */
+  stopped?: boolean;
   /** 로그인하거나 로그아웃한 뒤 내가 누구인지 다시 읽는다. */
   refresh: () => Promise<void>;
 };
@@ -32,7 +34,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     // 잠겼을 때는 누구였는지 남겨둔다. 쓰던 화면을 가려두었다가 그대로 다시 보여준다.
     setOnStopped((status) => {
       if (status === 'switched') void refresh();
-      else setState((now) => ({ status, me: status === 'locked' ? now.me : null }));
+      else setState((now) => ({ status, me: status === 'locked' ? now.me : null, stopped: status === 'guest' && !!now.me }));
     });
     void refresh();
   }, [refresh]);

@@ -31,6 +31,10 @@ class Account implements Persistable<Long> {
         return memberId;
     }
 
+    String getLoginId() {
+        return loginId;
+    }
+
     String getPasswordHash() {
         return passwordHash;
     }

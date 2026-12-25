@@ -12,7 +12,7 @@ import { Text } from './Text';
 
 export const TYPE: Record<FamilyRequest['type'], { icon: IconName; label: string }> = {
   ALLOWANCE: { icon: 'wallet-outline', label: '용돈' },
-  VISIBILITY: { icon: 'eye-outline', label: '공개 범위' },
+  VISIBILITY: { icon: 'eye-outline', label: '살림 보기' },
   AGENDA: { icon: 'chatbubbles-outline', label: '물어보기' },
 };
 

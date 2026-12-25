@@ -102,7 +102,7 @@ public class FamilyRequest {
             throw new DomainException(Kind.INVALID, "이미 전체 공개로 보고 있어요.");
         }
         return new FamilyRequest(
-                RequestType.VISIBILITY, child, parents, "공개 범위 요청", reason, previous, idempotencyKey, now);
+                RequestType.VISIBILITY, child, parents, "모든 지출 보기", reason, previous, idempotencyKey, now);
     }
 
     public static FamilyRequest agenda(Member requester, List<Member> approvers, String title, String reason,

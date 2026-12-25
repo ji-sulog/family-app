@@ -1,12 +1,13 @@
 import { useFonts } from 'expo-font';
-import { Stack, usePathname } from 'expo-router';
+import { type ErrorBoundaryProps, Stack, usePathname } from 'expo-router';
 import { useEffect, useRef } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { Dojangi } from '../components/Dojangi';
 import { Lock } from '../components/Lock';
 import { ToastProvider, useToast } from '../components/Toast';
-import { LoadState } from '../components/ui';
+import { Button, ErrorText, LoadState } from '../components/ui';
 import { fonts } from '../fonts';
 import { SessionProvider, useSession } from '../session';
 import { colors, PHONE } from '../theme';
@@ -35,6 +36,17 @@ export default function RootLayout() {
         </View>
       </SafeAreaView>
     </SafeAreaProvider>
+  );
+}
+
+/** 화면을 그리다 오류가 나면 빈 화면 대신 보여준다. */
+export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
+  return (
+    <View style={styles.broken}>
+      <Dojangi mood="oops" size={112} />
+      <ErrorText>문제가 생겨서 화면을 보여줄 수 없어요.</ErrorText>
+      <Button label="다시 시도" grow={false} onPress={retry} />
+    </View>
   );
 }
 
@@ -87,5 +99,6 @@ function Screens() {
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.background },
   phone: { flex: 1, width: '100%', maxWidth: PHONE, alignSelf: 'center', backgroundColor: colors.background, overflow: 'hidden' },
+  broken: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, padding: 20, backgroundColor: colors.background },
   center: { flex: 1, justifyContent: 'center' },
 });

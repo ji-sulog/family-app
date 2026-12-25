@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { api, type Member } from '../../../api';
 import { useToast } from '../../../components/Toast';
 import { Button, Chip, Field, Label, Row, Screen, Sub } from '../../../components/ui';
-import { useSubmit } from '../../../hooks';
+import { useMoveIfHere, useSubmit } from '../../../hooks';
 import { useRequests } from '../../../requests';
 import { useMe } from '../../../session';
 
@@ -23,6 +23,7 @@ export default function NewMember() {
   const [name, setName] = useState('');
   const [birth, setBirth] = useState('');
   const { busy, error, submit } = useSubmit();
+  const moveIfHere = useMoveIfHere();
   const birthDate = toDate(birth);
   const { isParent } = useMe();
   const missing = !name.trim() ? '이름을 적어주세요.' : role === 'CHILD' && !birthDate ? '생년월일 8자리를 적어주세요.' : undefined;
@@ -30,7 +31,7 @@ export default function NewMember() {
   const save = () => submit(async () => {
     setFamily(await api.registerMember({ name: name.trim(), role, birthDate: role === 'CHILD' ? birthDate : null }));
     toast('등록했어요. 이제 초대 링크를 보내주세요');
-    router.dismissTo('/family');
+    moveIfHere(() => router.dismissTo('/family'));
   });
 
   if (!isParent) return <Redirect href="/family" />;

@@ -3,13 +3,13 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { api } from '../api';
 import { PinField, validPin } from '../components/PinField';
-import { Button, ErrorText, Field, Screen, Section, Sub } from '../components/ui';
+import { Button, ErrorText, Field, Notice, Screen, Section, Sub } from '../components/ui';
 import { useSubmit } from '../hooks';
 import { useSession } from '../session';
 
 export default function Login() {
   const router = useRouter();
-  const { refresh } = useSession();
+  const { refresh, stopped } = useSession();
   const [loginId, setLoginId] = useState('');
   const [password, setPassword] = useState('');
   const [pin, setPin] = useState('');
@@ -26,6 +26,10 @@ export default function Login() {
 
   return (
     <Screen title={'우리 집 일은\n우리끼리 정해요'} mood="hello" sub="용돈도 집안일도 올리고, 도장 찍고, 같이 봐요.">
+      {stopped && (
+        <Notice mood="oops" title="로그아웃됐어요"
+          text="비밀번호를 바꾸거나, 새 초대 링크를 만들거나, 번호를 다섯 번 틀리면 쓰던 기기에서 로그아웃돼요. 쓰던 글이 있었다면 보내지지 않았어요." />
+      )}
       <View style={{ gap: 16 }}>
         <Field label="아이디" value={loginId} onChangeText={setLoginId} autoCapitalize="none" autoCorrect={false}
           autoComplete="username" textContentType="username" maxLength={20} />

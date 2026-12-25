@@ -4,7 +4,7 @@ import { api } from '../../api';
 import { NewPasswordField, validPassword } from '../../components/AuthFields';
 import { useToast } from '../../components/Toast';
 import { Button, Field, LoadState, Screen, Sub } from '../../components/ui';
-import { useLoad, useSubmit } from '../../hooks';
+import { useLoad, useMoveIfHere, useSubmit } from '../../hooks';
 import { useMe, useSession } from '../../session';
 
 /** 가족을 만든 부모만 비밀번호가 있다. 비밀번호까지 잊어 새 링크로 들어왔으면 지금 비밀번호를 묻지 않고 새로 정한다. */
@@ -17,6 +17,7 @@ export default function PasswordScreen() {
   const [current, setCurrent] = useState('');
   const [password, setPassword] = useState('');
   const { busy, error, submit } = useSubmit();
+  const moveIfHere = useMoveIfHere();
   if (!hasPassword) return <Redirect href="/family" />;
   if (!data) return <Screen title="비밀번호 바꾸기" back="/family"><LoadState loaded={false} error={failed} onRetry={reload} /></Screen>;
 
@@ -28,7 +29,7 @@ export default function PasswordScreen() {
     await api.changePassword({ current: data.needsCurrent ? current : null, password }).catch((e) => { void reload(); throw e; });
     await refresh();
     toast('비밀번호를 바꿨어요');
-    leave();
+    moveIfHere(leave);
   });
 
   return (
@@ -41,6 +42,7 @@ export default function PasswordScreen() {
         </>
       )}
       note={missing} error={error}>
+      <Sub>내 아이디: {data.loginId}</Sub>
       {data.needsCurrent && (
         <Field label="지금 비밀번호" value={current} onChangeText={setCurrent} secureTextEntry autoCapitalize="none"
           autoComplete="current-password" textContentType="password" maxLength={64}

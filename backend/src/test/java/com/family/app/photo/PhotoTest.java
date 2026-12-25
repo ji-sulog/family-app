@@ -59,10 +59,18 @@ class PhotoTest extends IntegrationTest {
     }
 
     @Test
+    void 세로로_긴_캡처도_글씨를_읽을_수_있게_남는다() throws Exception {
+        long id = id(upload(MOM, UUID.randomUUID(), "", jpeg(588, 4354)));
+        assertThat(get(MOM, "/api/photos/" + id)).bodyJson().extractingPath("$.height").isEqualTo(4354);
+        BufferedImage thumb = ImageIO.read(new ByteArrayInputStream(image(MOM, id, "THUMB").getResponse().getContentAsByteArray()));
+        assertThat(thumb.getWidth()).isEqualTo(360);
+    }
+
+    @Test
     void 그림이_아니거나_너무_크면_저장하지_않는다() throws Exception {
         byte[] whole = jpeg(400, 300);
         List<byte[]> bad = List.of("<html>안녕</html>".getBytes(StandardCharsets.UTF_8), new byte[] {1}, Arrays.copyOf(whole, 100),
-                png(), jpeg(2049, 10), pretendingToBe(60_000, whole));
+                png(), jpeg(2049, 2048), pretendingToBe(60_000, whole));
         for (byte[] file : bad) {
             assertThat(upload(MOM, UUID.randomUUID(), "", file)).hasStatus(400);
         }

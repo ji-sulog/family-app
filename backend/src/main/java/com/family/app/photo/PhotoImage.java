@@ -28,9 +28,10 @@ record PhotoImage(int width, int height, byte[] jpeg) {
 
     enum Size { FULL, THUMB }
 
-    /** 앱은 긴 쪽을 1,600px로 줄여 보낸다. */
-    private static final int MAX_SIDE = 2048;
-    private static final int THUMB_SIDE = 480;
+    /** 앱은 1,600 × 1,600만큼으로 줄여 보낸다. 세로로 긴 캡처가 있어서 한 변이 아니라 넓이로 본다. */
+    private static final long MAX_PIXELS = 2048 * 2048;
+    /** 네모난 칸에 채워 보여주므로 짧은 쪽을 맞춘다. */
+    private static final int THUMB_SHORT_SIDE = 360;
     private static final float QUALITY = 0.85f;
 
     record Pair(PhotoImage full, PhotoImage thumb) {
@@ -46,7 +47,8 @@ record PhotoImage(int width, int height, byte[] jpeg) {
             }
             throw new DomainException(Kind.INVALID, "사진으로 읽을 수 없는 파일이에요. 다른 사진을 골라주세요.");
         }
-        return new Pair(draw(pixels, Math.max(pixels.getWidth(), pixels.getHeight())), draw(pixels, THUMB_SIDE));
+        return new Pair(draw(pixels, 1),
+                draw(pixels, Math.min(1, (double) THUMB_SHORT_SIDE / Math.min(pixels.getWidth(), pixels.getHeight()))));
     }
 
     /** 파일은 작아도 펼치면 수 GB가 되는 그림이 있어서, 펼치기 전에 크기부터 본다. */
@@ -54,7 +56,7 @@ record PhotoImage(int width, int height, byte[] jpeg) {
         ImageReader reader = ImageIO.getImageReadersByFormatName("jpeg").next();
         try (var in = new MemoryCacheImageInputStream(new ByteArrayInputStream(file))) {
             reader.setInput(in, true, true);
-            if (reader.getWidth(0) > MAX_SIDE || reader.getHeight(0) > MAX_SIDE) {
+            if ((long) reader.getWidth(0) * reader.getHeight(0) > MAX_PIXELS) {
                 throw new DomainException(Kind.INVALID, "사진이 너무 커요. 앱을 새로 열고 다시 올려주세요.");
             }
             // 같은 그림을 겹쳐 그리는 횟수. 정상 사진은 열 번쯤이고, 묶지 않으면 수십 KB짜리 파일이 몇 분을 붙잡는다
@@ -66,8 +68,7 @@ record PhotoImage(int width, int height, byte[] jpeg) {
         }
     }
 
-    private static PhotoImage draw(BufferedImage pixels, int longSide) {
-        double scale = Math.min(1, (double) longSide / Math.max(pixels.getWidth(), pixels.getHeight()));
+    private static PhotoImage draw(BufferedImage pixels, double scale) {
         int width = Math.max(1, (int) Math.round(pixels.getWidth() * scale));
         int height = Math.max(1, (int) Math.round(pixels.getHeight() * scale));
         BufferedImage canvas = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
