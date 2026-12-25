@@ -8,11 +8,12 @@ type Filter = 'ALL' | FamilyRequest['type'];
 const FILTERS: Filter[] = ['ALL', 'ALLOWANCE', 'AGENDA', 'VISIBILITY'];
 
 export default function RequestsScreen() {
-  const { data, error, reload, isMyTurn } = useRequests();
+  const { data, mine, error, reload, isMyTurn } = useRequests();
   const [filter, setFilter] = useState<Filter>('ALL');
-  const shown = data?.filter((r) => filter === 'ALL' || r.type === filter) ?? [];
+  const picked = (r: FamilyRequest) => filter === 'ALL' || r.type === filter;
+  const shown = data?.filter(picked) ?? [];
   const groups = [
-    { title: '내가 결정할 차례', items: shown.filter(isMyTurn).reverse() },
+    { title: '내가 결정할 차례', items: mine.filter(picked) },
     { title: '기다리는 중', items: shown.filter((r) => r.status === 'PENDING' && !isMyTurn(r)) },
     { title: '끝난 요청', items: shown.filter((r) => r.status !== 'PENDING') },
   ].filter((g) => g.items.length > 0);

@@ -32,7 +32,7 @@ export function Stamp({ decision, at, size = 58 }: { decision: 'APPROVED' | 'REJ
         { transform: [{ rotate: approved ? '-10deg' : '6deg' }, { scale }] },
       ]}
     >
-      <Text style={{ color, fontWeight: '900', fontSize: size * 0.29, lineHeight: size * 0.36 }}>{approved ? '승인' : '반려'}</Text>
+      <Text style={{ color, fontWeight: '900', fontSize: size * 0.29, lineHeight: size * 0.36 }}>{approved ? '승인' : '거절'}</Text>
       {at && size > 50 && <Text style={{ color, fontWeight: '700', fontSize: 11, lineHeight: 13 }}>{stampDate(at)}</Text>}
     </Animated.View>
   );
@@ -47,7 +47,7 @@ export function ApprovalBox({ request: r }: { request: FamilyRequest }) {
         <Text style={styles.date}>{stampDate(r.createdAt)}</Text>
       </Cell>
       {r.approvers.map((a) => {
-        const state = a.decision === 'APPROVED' ? '승인' : a.decision === 'REJECTED' ? '반려' : r.status === 'PENDING' ? '기다리는 중' : '결정 안 함';
+        const state = a.decision === 'APPROVED' ? '승인' : a.decision === 'REJECTED' ? '거절' : r.status === 'PENDING' ? '기다리는 중' : '결정 안 함';
         return (
           <Cell key={a.memberId} name={a.name} head="결정" label={`${a.name} ${state}`}>
             {a.decision ? <Stamp decision={a.decision} at={a.decidedAt} />

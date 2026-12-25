@@ -1,8 +1,8 @@
-import { createContext, type ReactNode, useCallback, useContext, useState } from 'react';
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api, type FamilyRequest } from '../api';
-import { josa, won } from '../format';
+import { josa, MORE_WHEN_FULL, won } from '../format';
 import { useSubmit } from '../hooks';
 import { useRequests } from '../requests';
 import { useMe, useSession } from '../session';
@@ -20,12 +20,11 @@ const quick = (type: FamilyRequest['type'], decision: Decision) => {
   return decision === 'APPROVED' ? ['좋은 생각이야', '같이 하자'] : ['저녁에 같이 얘기하자', '이유를 더 듣고 싶어'];
 };
 
-// shortcut: 공동 지출이 아닌 항목 이름을 화면에도 적어둔다. ExpenseCategory의 항목이 바뀌면 함께 고친다
 const caution = (type: FamilyRequest['type'], decision: Decision) => {
   if (decision === 'APPROVED' && type === 'VISIBILITY') {
-    return '승인하면 생활비, 교육비, 주거·통신, 기타와 가족 지출 합계도 보여요. 보이는 범위는 가족 탭에서 다시 바꿀 수 있어요.';
+    return `승인하면 ${MORE_WHEN_FULL}도 보여요. 보이는 범위는 가족 탭에서 다시 바꿀 수 있어요.`;
   }
-  return decision === 'APPROVED' && type === 'ALLOWANCE' ? '돈은 승인한 사람이 직접 보내요. 결정하면 바꿀 수 없어요.' : '결정하면 바꿀 수 없어요.';
+  return decision === 'APPROVED' && type === 'ALLOWANCE' ? '이 앱에서 돈이 나가지는 않아요. 돈은 승인한 사람이 따로 보내요. 결정하면 바꿀 수 없어요.' : '결정하면 바꿀 수 없어요.';
 };
 
 const DecideContext = createContext<(request: FamilyRequest, decision: Decision) => void>(() => {});
@@ -45,6 +44,35 @@ export function DecisionProvider({ children }: { children: ReactNode }) {
   );
 }
 
+/** 웹에서 뒤로 가기를 누르면 앞 화면으로 가지 않고 창만 닫는다. 앱에서는 Modal의 onRequestClose가 한다. */
+function useBackToClose(onBack: (() => void) | undefined) {
+  const latest = useRef(onBack);
+  latest.current = onBack;
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    // 같은 주소를 한 번 더 쌓아서, 뒤로 가도 이 화면에 머문다
+    const stack = () => window.history.pushState(window.history.state, '');
+    let open = true;
+    const onPop = (e: Event) => {
+      e.stopImmediatePropagation(); // 라우터보다 먼저 받아서, 화면이 바뀌지 않게 한다
+      if (open && !latest.current) return stack(); // 보내는 중에는 닫지 않는다
+      window.removeEventListener('popstate', onPop, true);
+      if (open) {
+        open = false;
+        latest.current?.();
+      }
+    };
+    stack();
+    window.addEventListener('popstate', onPop, true);
+    return () => {
+      if (!open) return;
+      // 버튼으로 닫았으면 쌓아둔 주소를 거둔다. 이때 오는 popstate도 onPop이 받아서 버린다
+      open = false;
+      window.history.back();
+    };
+  }, []);
+}
+
 /** 승인과 반려는 되돌릴 수 없어 한 번 더 확인한다. 종류가 달라도 같은 창에서 결정한다. */
 function DecisionSheet({ request, decision, onClose }: { request: FamilyRequest; decision: Decision; onClose: () => void }) {
   const { data, reload, isMyTurn } = useRequests();
@@ -55,6 +83,8 @@ function DecisionSheet({ request, decision, onClose }: { request: FamilyRequest;
   const [bottom] = useState(useSafeAreaInsets().bottom);
   const [comment, setComment] = useState('');
   const { busy, error, submit } = useSubmit();
+  const close = busy ? undefined : onClose;
+  useBackToClose(close);
   const approve = decision === 'APPROVED';
   const now = data?.find((r) => r.id === request.id) ?? request;
   const tooLate = !busy && !isMyTurn(now);
@@ -69,14 +99,14 @@ function DecisionSheet({ request, decision, onClose }: { request: FamilyRequest;
       throw e;
     }
     await reload();
-    toast(approve ? '도장 꾹! 승인했어요' : '반려하고 이유를 전했어요', approve ? 'yay' : undefined);
+    toast(approve ? '도장 꾹! 승인했어요' : '거절하고 이유를 전했어요', approve ? 'yay' : undefined);
     onClose();
   });
 
-  const title = tooLate ? '먼저 결정됐어요' : approve ? '승인할까요?' : '왜 반려하는지 알려주세요';
+  const title = tooLate ? '먼저 결정됐어요' : approve ? '승인할까요?' : '왜 거절하는지 알려주세요';
   return (
     // 창은 화면 밖에 따로 떠서, 잠글 때 뒤의 화면과 함께 숨겨지지 않는다
-    <Modal visible={!locked} transparent animationType="fade" aria-label={title} onRequestClose={busy ? undefined : onClose}>
+    <Modal visible={!locked} transparent animationType="fade" aria-label={title} onRequestClose={close}>
       <KeyboardAvoidingView style={styles.area} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView style={styles.sheet} keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ padding: 20, gap: 16, paddingBottom: bottom + 20 }}>
@@ -90,25 +120,25 @@ function DecisionSheet({ request, decision, onClose }: { request: FamilyRequest;
             <>
               <ErrorText>
                 {now.status !== 'PENDING' && other
-                  ? `그 사이 ${josa(other.name, '이', '가')} ${now.status === 'APPROVED' ? '승인' : '반려'}했어요. 내 결정은 저장되지 않았어요.`
+                  ? `그 사이 ${josa(other.name, '이', '가')} ${now.status === 'APPROVED' ? '승인' : '거절'}했어요. 내 결정은 저장되지 않았어요.`
                   : '이미 결정한 요청이에요.'}
               </ErrorText>
               <Button kind="plain" label="확인" onPress={onClose} />
             </>
           ) : (
             <>
-              <Field label={approve ? '한마디 (안 적어도 돼요)' : '반려 이유'} value={comment} onChangeText={setComment} maxLength={500} />
+              <Field label={approve ? '한마디 (안 적어도 돼요)' : '거절 이유'} value={comment} onChangeText={setComment} maxLength={500} />
               <Row>{quick(request.type, decision).map((q) => <Chip key={q} role="button" label={q} onPress={() => setComment(q)} />)}</Row>
               <ErrorText>{error}</ErrorText>
               <View style={{ flexDirection: 'row', gap: 10 }}>
                 <Button kind="plain" label="취소" onPress={onClose} disabled={busy} />
-                <Button kind={approve ? 'primary' : 'ink'} label={approve ? '승인 도장 찍기' : '반려하기'} onPress={send} busy={busy}
+                <Button kind={approve ? 'primary' : 'ink'} label={approve ? '승인 도장 찍기' : '거절하기'} onPress={send} busy={busy}
                   disabled={!approve && !comment.trim()} />
               </View>
             </>
           )}
         </ScrollView>
-        <Pressable aria-hidden tabIndex={-1} style={styles.backdrop} onPress={busy ? undefined : onClose} />
+        <Pressable aria-hidden tabIndex={-1} style={styles.backdrop} onPress={close} />
       </KeyboardAvoidingView>
     </Modal>
   );

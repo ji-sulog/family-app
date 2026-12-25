@@ -12,6 +12,7 @@ import com.family.app.member.Member;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -69,6 +70,15 @@ class AuthController {
             throw e;
         }
         pinLock.open(session);
+    }
+
+    record WayBackView(boolean hasPassword) {
+    }
+
+    /** 번호를 잊었을 때 아이디로 다시 들어올 수 있는 사람인지. 아이디가 없는 사람은 로그아웃하면 혼자 돌아올 수 없다. */
+    @GetMapping("/api/auth/way-back")
+    WayBackView wayBack(@CurrentMember Member me) {
+        return new WayBackView(authService.hasPassword(me));
     }
 
     @PostMapping("/api/auth/login")

@@ -123,7 +123,7 @@ public class FamilyRequest {
         RequestApprover approver = approvers.stream().filter(a -> a.isFor(member)).findFirst()
                 .orElseThrow(() -> new DomainException(Kind.FORBIDDEN, "이 요청을 결정할 사람이 아니에요."));
         if (decision == Decision.REJECTED && (comment == null || comment.isBlank())) {
-            throw new DomainException(Kind.INVALID, "반려할 때는 이유를 적어주세요.");
+            throw new DomainException(Kind.INVALID, "거절할 때는 이유를 적어주세요.");
         }
         approver.decide(decision, comment, now);
 
@@ -136,7 +136,7 @@ public class FamilyRequest {
 
     private void requireRetryableBy(Member member, RequestType type) {
         if (!requester.getId().equals(member.getId()) || this.type != type || status != RequestStatus.REJECTED) {
-            throw new DomainException(Kind.INVALID, "반려된 내 요청만 다시 올릴 수 있어요.");
+            throw new DomainException(Kind.INVALID, "거절된 내 요청만 다시 올릴 수 있어요.");
         }
     }
 
