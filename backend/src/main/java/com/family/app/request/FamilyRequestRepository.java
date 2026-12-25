@@ -1,6 +1,7 @@
 package com.family.app.request;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -32,13 +33,14 @@ interface FamilyRequestRepository extends JpaRepository<FamilyRequest, Long> {
             """)
     void markResultSeen(Long id, Long memberId, Instant now);
 
+    /** 건수가 넘치면 오래된 것부터 빠지되, 올린 사람이 아직 안 열어본 결과는 끝까지 남긴다. */
     @EntityGraph(attributePaths = {"requester", "allowance"})
     @Query("""
             select r from FamilyRequest r
-            where r.familyId = :familyId
+            where r.familyId = :familyId and r.status in :statuses
               and (:seesAll = true or r.requester.id = :memberId
                    or exists (select 1 from RequestApprover a where a.request = r and a.member.id = :memberId))
-            order by r.id desc
+            order by case when r.requester.id = :memberId and r.resultSeenAt is null then 0 else 1 end, r.id desc
             """)
-    List<FamilyRequest> findVisible(Long familyId, Long memberId, boolean seesAll, Limit limit);
+    List<FamilyRequest> findVisible(Long familyId, Long memberId, boolean seesAll, Collection<RequestStatus> statuses, Limit limit);
 }

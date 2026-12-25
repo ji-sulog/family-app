@@ -21,16 +21,18 @@ export default function TabsLayout() {
         tabBarActiveTintColor: colors.ink,
         tabBarInactiveTintColor: colors.sub,
         tabBarLabelStyle: { fontSize: 12, fontFamily: 'SeedBold' },
+        // 다섯 칸에 다 들어가야 해서 폰의 글자를 키워도 탭 이름과 숫자는 그대로 둔다
+        tabBarAllowFontScaling: false,
         tabBarLabelPosition: 'below-icon',
         tabBarStyle: { height: 62 + bottom, paddingTop: 4, backgroundColor: colors.card, borderTopColor: colors.line },
         tabBarBadgeStyle: { backgroundColor: colors.seal, color: '#FFFFFF', fontFamily: 'SeedBold' },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: '홈', tabBarIcon: icon('home') }} />
-      <Tabs.Screen name="requests" options={{ title: '요청함', tabBarIcon: icon('file-tray-full'), tabBarBadge: mine.length || undefined }} />
-      <Tabs.Screen name="spending" options={{ title: '살림', tabBarIcon: icon('receipt') }} />
-      <Tabs.Screen name="letters" options={{ title: '편지', tabBarIcon: icon('mail'), tabBarBadge: unread?.count || undefined }} />
-      <Tabs.Screen name="family" options={{ title: '가족', tabBarIcon: icon('people') }} />
+      <Tabs.Screen name="index" options={{ title: '홈', tabBarAccessibilityLabel: '홈', tabBarIcon: icon('home') }} />
+      <Tabs.Screen name="requests" options={{ title: '요청함', tabBarAccessibilityLabel: mine.length ? `요청함, 내 차례 ${mine.length}건` : '요청함', tabBarIcon: icon('file-tray-full'), tabBarBadge: mine.length || undefined }} />
+      <Tabs.Screen name="spending" options={{ title: '살림', tabBarAccessibilityLabel: '살림', tabBarIcon: icon('receipt') }} />
+      <Tabs.Screen name="letters" options={{ title: '편지', tabBarAccessibilityLabel: unread?.count ? `편지, 안 읽음 ${unread.count}통` : '편지', tabBarIcon: icon('mail'), tabBarBadge: unread?.count || undefined }} />
+      <Tabs.Screen name="family" options={{ title: '가족', tabBarAccessibilityLabel: '가족', tabBarIcon: icon('people') }} />
     </Tabs>
   );
 }

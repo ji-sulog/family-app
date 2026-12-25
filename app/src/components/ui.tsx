@@ -281,7 +281,7 @@ const styles = StyleSheet.create({
   sectionTitle: { color: colors.ink, fontSize: 18, fontWeight: '800', letterSpacing: -0.3 },
   // 누르는 자리는 44로 넓히고, 늘어난 만큼 여백을 줄여 모양은 그대로 둔다. 웹에서는 hitSlop이 듣지 않는다.
   link: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 44, marginVertical: -8 },
-  linkText: { color: colors.sub, fontSize: 14, fontWeight: '600' },
+  linkText: { flexShrink: 1, color: colors.sub, fontSize: 14, fontWeight: '600' },
   empty: { alignItems: 'center', gap: 8, paddingVertical: 24, paddingHorizontal: 20 },
   emptyTitle: { color: colors.ink, fontSize: 17, fontWeight: '700', textAlign: 'center' },
   notice: { flexDirection: 'row', alignItems: 'center', gap: 12 },

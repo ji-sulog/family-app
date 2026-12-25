@@ -1,9 +1,12 @@
 package com.family.app.request;
 
 import java.time.Clock;
+import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import com.family.app.common.DomainException;
 import com.family.app.common.DomainException.Kind;
@@ -17,7 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class RequestReader {
 
-    /** shortcut: 최근 100건만 보여준다. 이력이 더 쌓이면 페이지를 나눈다. */
+    /** shortcut: 끝난 요청은 최근 100건만 보여준다. 더 옛날 것도 찾아야 하면 페이지를 나눈다. */
     private static final Limit LATEST = Limit.of(100);
 
     private final FamilyRequestRepository requests;
@@ -29,13 +32,22 @@ public class RequestReader {
     }
 
     List<RequestView> list(Member me) {
-        return requests.findVisible(me.getFamilyId(), me.getId(), me.isParent(), LATEST).stream()
-                .map(r -> RequestView.of(r, me)).toList();
+        return find(me.getFamilyId(), me.getId(), me.isParent()).map(r -> RequestView.of(r, me)).toList();
     }
 
     /** 한 집의 요청과 결정 이력. 누가 보는지는 부르는 쪽이 확인한다. */
     public List<RequestView> everything(Long familyId) {
-        return requests.findVisible(familyId, null, true, LATEST).stream().map(r -> RequestView.of(r, false)).toList();
+        return find(familyId, null, true).map(r -> RequestView.of(r, false)).toList();
+    }
+
+    /** 대기 중인 요청은 아직 할 일이므로 건수를 자르지 않는다. 최근 것부터 돌려준다. */
+    private Stream<FamilyRequest> find(Long familyId, Long memberId, boolean seesAll) {
+        return Stream.of(
+                        requests.findVisible(familyId, memberId, seesAll, EnumSet.of(RequestStatus.PENDING), Limit.unlimited()),
+                        requests.findVisible(familyId, memberId, seesAll, EnumSet.complementOf(EnumSet.of(RequestStatus.PENDING)), LATEST))
+                .flatMap(List::stream)
+                .distinct() // 두 조회 사이에 결정되면 양쪽에 모두 나온다
+                .sorted(Comparator.comparing(FamilyRequest::getId).reversed());
     }
 
     RequestView get(Member me, Long id) {

@@ -35,20 +35,23 @@ export function RequestCard({ request: r }: { request: FamilyRequest }) {
   const router = useRouter();
   const { isMyTurn } = useRequests();
   const decide = useDecide();
+  const mine = isMyTurn(r);
+  const what = r.amount != null ? won(r.amount) : r.title;
   const done = r.approvers.filter((a) => a.decision).length;
 
   return (
     <View style={styles.card}>
-      <Pressable accessibilityRole="link" accessibilityLabel={`${r.requesterName}, ${r.title}, 자세히 보기`}
+      <Pressable accessibilityRole="link" accessibilityLabel={[r.requesterName, TYPE[r.type].label, what, r.reason,
+          r.status === 'APPROVED' ? '승인' : r.status === 'REJECTED' ? '거절' : mine ? '내 차례' : '기다리는 중', ago(r.createdAt)].join(', ')}
         onPress={() => router.push(`/request/${r.id}`)}
         style={({ pressed }) => [styles.body, pressed && { opacity: 0.6 }]}>
         <View style={styles.icon}><Ionicons name={TYPE[r.type].icon} size={22} color={colors.ink} /></View>
         <View style={styles.content}>
           <View style={styles.top}>
             <Text style={[styles.meta, { flex: 1 }]}>{r.requesterName} · {TYPE[r.type].label} · {ago(r.createdAt)}</Text>
-            {r.status === 'PENDING' && <Text style={styles.waiting}>{isMyTurn(r) ? '내 차례' : '기다리는 중'}</Text>}
+            {r.status === 'PENDING' && <Text style={styles.waiting}>{mine ? '내 차례' : '기다리는 중'}</Text>}
           </View>
-          <Text style={styles.title}>{r.amount != null ? won(r.amount) : r.title}</Text>
+          <Text style={styles.title}>{what}</Text>
           <Text style={styles.reason} numberOfLines={2}>{r.reason}</Text>
           {r.status === 'PENDING' && <RetryNote request={r} />}
           {r.neededBy && r.status === 'PENDING' && <Text style={styles.due}>{dateTime(r.neededBy)}까지 필요해요</Text>}
@@ -56,7 +59,7 @@ export function RequestCard({ request: r }: { request: FamilyRequest }) {
         </View>
         {r.status !== 'PENDING' && <View style={styles.stamp}><Stamp decision={r.status} size={46} /></View>}
       </Pressable>
-      {isMyTurn(r) && (
+      {mine && (
         <View style={styles.actions}>
           <Button kind="plain" label="거절" onPress={() => decide(r, 'REJECTED')} />
           <Button label="승인" onPress={() => decide(r, 'APPROVED')} />

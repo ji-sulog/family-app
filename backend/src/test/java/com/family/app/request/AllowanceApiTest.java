@@ -116,6 +116,22 @@ class AllowanceApiTest extends IntegrationTest {
     }
 
     @Test
+    void 끝난_요청이_많이_쌓여도_대기_중인_요청과_안_열어본_결과는_남는다() throws Exception {
+        long unread = submit(MINJUN, null);
+        assertThat(post(MOM, "/api/requests/" + unread + "/decision", "{\"decision\": \"APPROVED\"}")).hasStatusOk();
+        long waiting = submit(MINJUN, null);
+        jdbc.update("""
+                INSERT INTO family_request (family_id, requester_id, type, title, reason, status, idempotency_key, created_at, result_seen_at)
+                SELECT 1, 3, 'AGENDA', '지난 일', '끝났다', 'APPROVED', gen_random_uuid(), now(), now() FROM generate_series(1, 120)
+                """);
+
+        assertThat(get(MOM, "/api/requests")).bodyJson().extractingPath("$[*].id").asArray().contains((int) waiting).hasSize(101);
+        // 최근 것부터 보이는 순서는 그대로다
+        assertThat(get(MINJUN, "/api/requests")).bodyJson().extractingPath("$[*].id").asArray()
+                .hasSize(101).endsWith((int) waiting, (int) unread);
+    }
+
+    @Test
     void 잘못된_입력은_이유를_담아_거절한다() {
         assertThat(post(MINJUN, "/api/requests/allowance", body(UUID.randomUUID(), "0", "준비물", null)))
                 .hasStatus(400).bodyJson().extractingPath("$.detail").isEqualTo("금액은 1원 이상이어야 해요.");

@@ -33,7 +33,7 @@ export default function AdminFamily() {
           </Section>
           <SpendingSection spending={data.spending}
             onMonth={(step) => setMonth((now) => ({ value: addMonth(data.spending.month, step), moves: now.moves + 1 }))} />
-          <Section title={data.requests.length === 100 ? '최근 요청 100건' : `요청 ${data.requests.length}건`}>
+          <Section title={data.requests.filter((r) => r.status !== 'PENDING').length === 100 ? '대기 중인 요청과 최근에 끝난 100건' : `요청 ${data.requests.length}건`}>
             {data.requests.map((r) => <RequestHistory key={r.id} request={r} />)}
           </Section>
           <Section title={data.letters.length === 100 ? '최근 편지 100통' : `편지 ${data.letters.length}통`}>

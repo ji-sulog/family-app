@@ -22,19 +22,24 @@ export function monthName(month: string) {
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
-export function dateTime(iso: string) {
-  const d = new Date(iso);
-  return `${d.getMonth() + 1}월 ${d.getDate()}일 ${d.getHours()}:${pad(d.getMinutes())}`;
+/** "12월 25일". 올해가 아니면 연도도 적는다. */
+function day(d: Date) {
+  const date = `${d.getMonth() + 1}월 ${d.getDate()}일`;
+  return d.getFullYear() === new Date().getFullYear() ? date : `${d.getFullYear()}년 ${date}`;
 }
 
-/** "방금", "5분 전", "어제"처럼 짧게. 오래된 것은 날짜로 적는다. */
+export function dateTime(iso: string) {
+  const d = new Date(iso);
+  return `${day(d)} ${d.getHours()}:${pad(d.getMinutes())}`;
+}
+
+/** "방금", "5분 전", "3시간 전"처럼 짧게. 오래된 것은 날짜로 적는다. */
 export function ago(iso: string) {
   const minutes = Math.floor((Date.now() - new Date(iso).getTime()) / 60_000);
   if (minutes < 1) return '방금';
   if (minutes < 60) return `${minutes}분 전`;
   if (minutes < 60 * 24) return `${Math.floor(minutes / 60)}시간 전`;
-  const d = new Date(iso);
-  return `${d.getMonth() + 1}월 ${d.getDate()}일`;
+  return day(new Date(iso));
 }
 
 /** 살림 칸을 마지막으로 고친 기록. amount는 지금 금액이다. 예: 아빠가 고침 · 이전 300,000원 · 12월 25일 13:20 */

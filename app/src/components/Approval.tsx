@@ -32,8 +32,9 @@ export function Stamp({ decision, at, size = 58 }: { decision: 'APPROVED' | 'REJ
         { transform: [{ rotate: approved ? '-10deg' : '6deg' }, { scale }] },
       ]}
     >
-      <Text style={{ color, fontWeight: '900', fontSize: size * 0.29, lineHeight: size * 0.36 }}>{approved ? '승인' : '거절'}</Text>
-      {at && size > 50 && <Text style={{ color, fontWeight: '700', fontSize: 11, lineHeight: 13 }}>{stampDate(at)}</Text>}
+      {/* 도장 크기가 정해져 있어서 글자만 커지면 넘친다 */}
+      <Text maxFontSizeMultiplier={1} style={{ color, fontWeight: '900', fontSize: size * 0.29, lineHeight: size * 0.36 }}>{approved ? '승인' : '거절'}</Text>
+      {at && size > 50 && <Text maxFontSizeMultiplier={1} style={{ color, fontWeight: '700', fontSize: 11, lineHeight: 13 }}>{stampDate(at)}</Text>}
     </Animated.View>
   );
 }
