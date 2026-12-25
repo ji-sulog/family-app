@@ -64,6 +64,6 @@ class RequestWriter {
 
     private FamilyRequest previous(Long id) {
         return id == null ? null : requests.findById(id)
-                .orElseThrow(() -> new DomainException(Kind.INVALID, "반려된 내 요청만 다시 올릴 수 있어요."));
+                .orElseThrow(() -> new DomainException(Kind.INVALID, "거절된 내 요청만 다시 올릴 수 있어요."));
     }
 }

@@ -1,8 +1,8 @@
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
 import { api, ApiError, type Spending, type SpendingChange } from '../../api';
 import { useToast } from '../../components/Toast';
 import { Button, Field, LoadState, Screen, Section, Sub } from '../../components/ui';
+import { DraftForm, RestoredNote, useDiscardDraft, useDraft } from '../../drafts';
 import { changeNote, comma, digits, monthName, thisMonth, won } from '../../format';
 import { useLoad, useSubmit } from '../../hooks';
 import { useMe } from '../../session';
@@ -24,9 +24,15 @@ function changed(before: Record<string, string>, after: Record<string, string>):
   );
 }
 
-/** 새로 불러온 금액으로 바꾸되, 내가 고친 칸은 적던 대로 둔다. */
-const merge = (before: Record<string, string>, mine: Record<string, string>, latest: Record<string, string>) =>
-  Object.fromEntries(Object.entries(latest).map(([key, value]) => [key, mine[key] === before[key] ? value : mine[key]]));
+type Texts = ReturnType<typeof texts>;
+
+/** 새로 불러온 금액으로 바꾸되, 내가 고친 칸은 keep의 값을 둔다. */
+const merge = (before: Texts, mine: Texts, latest: Texts, keep = mine): Texts => {
+  const pick = (part: keyof Texts) => Object.fromEntries(
+    Object.entries(latest[part]).map(([key, value]) => [key, mine[part][key] === before[part][key] ? value : keep[part][key]]),
+  );
+  return { expenses: pick('expenses'), regular: pick('regular') };
+};
 
 export default function SpendingFormScreen() {
   const month = useLocalSearchParams<{ month?: string }>().month ?? thisMonth();
@@ -34,16 +40,22 @@ export default function SpendingFormScreen() {
   const { data, error, reload } = useLoad(() => api.spending(month));
   if (!isParent) return <Redirect href="/spending" />;
   if (!data) return <Screen title="살림 적기" back="/spending"><LoadState loaded={false} error={error} onRetry={reload} /></Screen>;
-  return <Form spending={data} />;
+  return <DraftForm name={`살림 적기/${month}`}><Form spending={data} /></DraftForm>;
 }
 
 function Form({ spending }: { spending: Spending }) {
   const router = useRouter();
   const toast = useToast();
-  // 처음 연 값을 기준으로 삼는다. 뒤에서 다시 불러와도 적던 내용이 바뀌지 않는다.
-  const [before, setBefore] = useState(() => texts(spending));
-  const [expenses, setExpenses] = useState(before.expenses);
-  const [regular, setRegular] = useState(before.regular);
+  const discardDraft = useDiscardDraft();
+  // 처음 연 값(before)을 기준으로 삼는다. 뒤에서 다시 불러와도 적던 내용이 바뀌지 않는다.
+  // 쓰다 만 것을 이어 쓸 때 내가 고친 칸은 그때 본 금액도 그대로 둔다. 그래야 그 사이 다른 부모가 고친 것을 서버가 알려준다.
+  const [{ before, mine }, setForm] = useDraft('amounts', { before: texts(spending), mine: texts(spending) }, (saved) => {
+    const latest = texts(spending);
+    return { before: merge(saved.before, saved.mine, latest, saved.before), mine: merge(saved.before, saved.mine, latest) };
+  });
+  const { expenses, regular } = mine;
+  const write = (part: keyof Texts, key: string | number, text: string) =>
+    setForm((form) => ({ ...form, mine: { ...form.mine, [part]: { ...form.mine[part], [key]: digits(text) } } }));
   const { busy, error, submit } = useSubmit();
   const requested = spending.allowances.reduce((sum, a) => sum + a.requested, 0);
   const total = [...Object.values(expenses), ...Object.values(regular)].reduce((sum, v) => sum + Number(v), requested);
@@ -58,12 +70,11 @@ function Form({ spending }: { spending: Spending }) {
       if (e instanceof ApiError && e.status === 409) {
         // 바뀐 금액을 읽어두었으므로, 알림을 보고 한 번 더 저장하면 내가 적은 대로 바뀐다
         const latest = texts(await api.spending(spending.month));
-        setExpenses(merge(before.expenses, expenses, latest.expenses));
-        setRegular(merge(before.regular, regular, latest.regular));
-        setBefore(latest);
+        setForm({ before: latest, mine: merge(before, mine, latest) });
       }
       throw e;
     }
+    discardDraft();
     toast('저장했어요');
     if (router.canGoBack()) router.back();
     else router.replace('/spending');
@@ -72,11 +83,12 @@ function Form({ spending }: { spending: Spending }) {
   return (
     <Screen title={`${monthName(spending.month)} 살림 적기`} sub="카테고리별 한 달 합계만 적으면 돼요." back="/spending"
       error={error} footer={<Button label={`합계 ${won(total)} 저장`} onPress={save} busy={busy} />}>
+      <RestoredNote />
       <Section title="가족 지출 (원)">
         {spending.expenses.map((e) => (
           <Field key={e.category} label={e.label} value={comma(expenses[e.category])} inputMode="numeric" placeholder="아직 안 적었어요"
             hint={changeNote(spending.lastChanges.find((c) => c.category === e.category), e.amount)}
-            onChangeText={(t) => setExpenses((all) => ({ ...all, [e.category]: digits(t) }))} />
+            onChangeText={(t) => write('expenses', e.category, t)} />
         ))}
       </Section>
       <Section title="정기 용돈 (원)">
@@ -87,7 +99,7 @@ function Form({ spending }: { spending: Spending }) {
               a.requested > 0 && `승인된 요청 ${won(a.requested)}은 따로 더해져요.`,
               changeNote(spending.lastChanges.find((c) => c.childId === a.childId), a.regular),
             ].filter(Boolean).join('\n') || undefined}
-            onChangeText={(t) => setRegular((all) => ({ ...all, [a.childId]: digits(t) }))} />
+            onChangeText={(t) => write('regular', a.childId, t)} />
         ))}
       </Section>
     </Screen>

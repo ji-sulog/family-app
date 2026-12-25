@@ -23,7 +23,7 @@ import jakarta.validation.constraints.Size;
 class RequestController {
 
     record DecisionBody(
-            @NotNull(message = "승인할지 반려할지 골라주세요.") Decision decision,
+            @NotNull(message = "승인할지 거절할지 골라주세요.") Decision decision,
             @Size(max = 500, message = "한마디는 500자까지 적을 수 있어요.") String comment) {
     }
 
