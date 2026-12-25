@@ -4,6 +4,7 @@
 
 - 설계: [docs/design.md](docs/design.md)
 - 핵심 코드와 그렇게 짠 이유: [docs/notes.md](docs/notes.md)
+- 최근에 한 일과 정해야 할 것: [docs/worklog.md](docs/worklog.md)
 
 | | |
 | --- | --- |
