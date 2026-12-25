@@ -1,6 +1,7 @@
 import { Stack } from 'expo-router';
 import { DecisionProvider } from '../../components/DecisionSheet';
 import { DraftsProvider } from '../../drafts';
+import { UnreadLettersProvider } from '../../letters';
 import { RequestsProvider } from '../../requests';
 import { useMe } from '../../session';
 import { colors } from '../../theme';
@@ -14,7 +15,9 @@ export default function AppLayout() {
     <DraftsProvider key={me.id}>
       <RequestsProvider>
         <DecisionProvider>
-          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background }, title: '우리 집 살림' }} />
+          <UnreadLettersProvider>
+            <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background }, title: '우리 집 살림' }} />
+          </UnreadLettersProvider>
         </DecisionProvider>
       </RequestsProvider>
     </DraftsProvider>

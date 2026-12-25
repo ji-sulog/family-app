@@ -1,0 +1,43 @@
+package com.family.app.letter;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.Pattern;
+
+import org.junit.jupiter.api.Test;
+
+/** 편지는 결재 코드를 고치지 않고 더한 모듈이다. 소스에 적힌 패키지 이름으로 서로 모르는지 확인한다. */
+class ModuleBoundaryTest {
+
+    static final Path ROOT = Path.of("src/main/java/com/family/app");
+    static final Pattern PACKAGE = Pattern.compile("com\\.family\\.app\\.([a-z]+)");
+
+    /** 그 패키지의 소스가 말하는 우리 패키지들 */
+    static Set<String> used(String module) throws IOException {
+        Set<String> used = new TreeSet<>();
+        try (var files = Files.walk(ROOT.resolve(module))) {
+            for (Path file : files.filter(f -> f.toString().endsWith(".java")).toList()) {
+                PACKAGE.matcher(Files.readString(file)).results().forEach(m -> used.add(m.group(1)));
+            }
+        }
+        assertThat(used).contains(module); // 폴더를 잘못 읽고 통과하지 않게 한다
+        return used;
+    }
+
+    @Test
+    void 편지는_공통만_가져다_쓴다() throws IOException {
+        assertThat(used("letter")).isSubsetOf("letter", "common", "member", "auth");
+    }
+
+    @Test
+    void 결정과_살림도_공통도_편지를_모른다() throws IOException {
+        for (String module : new String[] {"request", "allowance", "spending", "common", "member", "auth"}) {
+            assertThat(used(module)).as(module).doesNotContain("letter");
+        }
+    }
+}
