@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Platform, Share, StyleSheet, type TextStyle, View } from 'react-native';
-import { api, type Invitation, type Member, type Visibility } from '../../../api';
+import { StyleSheet, type TextStyle, View } from 'react-native';
+import { api, ApiError, type Invitation, type Member, type Visibility } from '../../../api';
 import { Avatar } from '../../../components/Avatar';
 import { Dojangi } from '../../../components/Dojangi';
 import { useToast } from '../../../components/Toast';
@@ -10,6 +10,7 @@ import { dateTime, josa } from '../../../format';
 import { useSubmit } from '../../../hooks';
 import { useRequests } from '../../../requests';
 import { useMe, useSession } from '../../../session';
+import { useShare, WEB_URL } from '../../../share';
 import { colors } from '../../../theme';
 import { Text } from '../../../components/Text';
 
@@ -17,8 +18,6 @@ const OPTIONS: { value: Visibility; label: string }[] = [
   { value: 'SHARED_ONLY', label: '가족 공동 지출만' },
   { value: 'FULL', label: '전체 공개' },
 ];
-
-const WEB_URL = process.env.EXPO_PUBLIC_WEB_URL ?? (Platform.OS === 'web' ? window.location.origin : 'http://localhost:8081');
 
 export default function FamilyScreen() {
   const router = useRouter();
@@ -64,9 +63,12 @@ function MemberCard({ member: m, isMe, canManage, onChange }: {
   onChange: (members: Member[]) => void;
 }) {
   const toast = useToast();
+  const share = useShare();
   const { familyName } = useMe();
   const { busy, error, submit } = useSubmit();
   const [invitation, setInvitation] = useState<Invitation & { madeWhen: string | null }>();
+  // 아직 쓸 수 있는 링크가 있다는 서버의 답. 그 사이 그 링크로 들어왔으면 버린다
+  const [alive, setAlive] = useState<{ message: string; madeWhen: string | null }>();
   const [confirming, setConfirming] = useState<'remove' | 'relink'>();
   const link = invitation && `${WEB_URL}/join#${invitation.token}`;
 
@@ -75,20 +77,18 @@ function MemberCard({ member: m, isMe, canManage, onChange }: {
     toast(`${m.name}에게 보이는 범위를 바꿨어요`);
   });
 
-  const makeLink = () => submit(async () => {
-    setInvitation({ ...await api.invite(m.id), madeWhen: m.joinedAt });
+  const makeLink = (replace: boolean) => submit(async () => {
+    try {
+      setInvitation({ ...await api.invite(m.id, replace), madeWhen: m.joinedAt });
+      setAlive(undefined);
+    } catch (e) {
+      if (!(e instanceof ApiError && e.status === 409)) throw e;
+      setAlive({ message: e.message, madeWhen: m.joinedAt });
+    }
     setConfirming(undefined);
   });
 
-  const send = async () => {
-    const message = `${m.name}만 쓸 수 있는 ${familyName} 초대 링크예요.\n${link}`;
-    if (Platform.OS !== 'web' || typeof navigator.share === 'function') {
-      await Share.share({ message }).catch(() => {}); // 보내지 않고 닫은 것도 오류로 온다
-      return;
-    }
-    const copied = await navigator.clipboard?.writeText(message).then(() => true, () => false);
-    toast(copied ? '복사했어요. 메신저에 붙여넣어 보내주세요' : '위의 링크를 길게 눌러 복사해주세요');
-  };
+  const send = () => share(`${m.name}만 쓸 수 있는 ${familyName} 초대 링크예요.\n${link}`, '위의 링크를 길게 눌러 복사해주세요');
 
   return (
     <Card>
@@ -124,21 +124,28 @@ function MemberCard({ member: m, isMe, canManage, onChange }: {
           <Button icon="paper-plane-outline" label="링크 보내기" grow={false} onPress={send} />
           <Sub>한 번만 쓸 수 있고 {dateTime(invitation.expiresAt)}까지 돼요. 다른 사람에게 보내지 않게 조심해주세요.</Sub>
         </View>
+      ) : alive?.madeWhen === m.joinedAt ? (
+        <View style={{ gap: 10 }}>
+          <Sub>{alive.message}</Sub>
+          <View style={styles.buttons}>
+            <Button kind="plain" label="그만두기" disabled={busy} onPress={() => setAlive(undefined)} />
+            <Button label="그래도 새로 만들기" busy={busy} onPress={() => makeLink(true)} />
+          </View>
+        </View>
       ) : !m.joined ? (
         <View style={{ gap: 10 }}>
           <View style={styles.buttons}>
             <Button kind="plain" label={confirming === 'remove' ? '정말 지우기' : '등록 지우기'} disabled={busy}
               onPress={() => (confirming === 'remove' ? void submit(async () => onChange(await api.removeMember(m.id))) : setConfirming('remove'))} />
-            <Button label="초대 링크 만들기" busy={busy} onPress={makeLink} />
+            <Button label="초대 링크 만들기" busy={busy} onPress={() => makeLink(false)} />
           </View>
-          <Sub>전에 보낸 링크가 있다면, 새로 만들 때 그 링크는 못 쓰게 돼요.</Sub>
         </View>
       ) : confirming === 'relink' ? (
         <View style={{ gap: 10 }}>
           <Sub>기기를 바꿨거나 숫자 4자리를 잊었을 때 써요. 새 링크를 만들면 지금 {josa(m.name, '이', '가')} 쓰는 기기는 모두 로그아웃돼요.</Sub>
           <View style={styles.buttons}>
             <Button kind="plain" label="그만두기" disabled={busy} onPress={() => setConfirming(undefined)} />
-            <Button label="새 링크 만들기" busy={busy} onPress={makeLink} />
+            <Button label="새 링크 만들기" busy={busy} onPress={() => makeLink(false)} />
           </View>
         </View>
       ) : (

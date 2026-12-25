@@ -11,8 +11,10 @@ type Requests = {
   setFamily: (family: Member[]) => void;
   error?: string;
   reload: () => Promise<void>;
-  /** 내가 결정할 차례인 요청 */
+  /** 내가 결정할 차례인 요청. 오래된 것부터라서, 새 요청이 와도 누르려던 버튼이 밀리지 않는다. */
   mine: FamilyRequest[];
+  /** 끝났는데 아직 열어보지 않은 내 요청 */
+  results: FamilyRequest[];
   /** 내가 올렸고 아직 기다리는 요청 */
   waiting: FamilyRequest[];
   isMyTurn: (r: FamilyRequest) => boolean;
@@ -105,7 +107,8 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
     error,
     reload,
     isMyTurn,
-    mine: data?.filter(isMyTurn) ?? [],
+    mine: data?.filter(isMyTurn).reverse() ?? [],
+    results: data?.filter((r) => r.newResult) ?? [],
     waiting: data?.filter((r) => r.requesterId === me.id && r.status === 'PENDING') ?? [],
     approvedCount: data?.filter((r) => r.status === 'APPROVED').length ?? 0,
     canRetry: (r: FamilyRequest) =>

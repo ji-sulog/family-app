@@ -12,7 +12,7 @@ export default function RequestsScreen() {
   const [filter, setFilter] = useState<Filter>('ALL');
   const shown = data?.filter((r) => filter === 'ALL' || r.type === filter) ?? [];
   const groups = [
-    { title: '내가 결정할 차례', items: shown.filter(isMyTurn) },
+    { title: '내가 결정할 차례', items: shown.filter(isMyTurn).reverse() },
     { title: '기다리는 중', items: shown.filter((r) => r.status === 'PENDING' && !isMyTurn(r)) },
     { title: '끝난 요청', items: shown.filter((r) => r.status !== 'PENDING') },
   ].filter((g) => g.items.length > 0);

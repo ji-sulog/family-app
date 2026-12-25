@@ -34,7 +34,7 @@ function Invited({ token }: { token: string }) {
   if (failed && !canRetry && signedIn) {
     return (
       <Screen title="이미 들어와 있어요" mood="hello"
-        sub={`이 링크는 이미 썼거나 기간이 지났어요. ${me ? `지금 ${asPerson(me.name)} 들어와 있으니` : '들어와 있던 기기라면'} 그대로 쓰면 돼요.`}>
+        sub={`이 링크는 이미 썼거나, 기간이 지났거나, 새 링크로 바뀌었어요. ${me ? `지금 ${asPerson(me.name)} 들어와 있으니` : '들어와 있던 기기라면'} 그대로 쓰면 돼요.`}>
         <Button label="우리 집 열기" onPress={() => router.replace('/')} />
         <Sub>다른 사람의 자리로 바꾸려던 거라면 가족에게 새 링크를 부탁해주세요.</Sub>
       </Screen>

@@ -131,7 +131,7 @@ class AgendaRequestHandler implements RequestHandler {
 
 ## 테이블 설계
 
-테이블은 7개다. 모든 요청이 공유하는 정보는 `family_request`에 두고, 용돈에만 있는 금액과 필요 시점은 따로 뺀다. 결재로 치면 공통 문서 정보와 양식별 데이터를 나누는 것과 같다.
+테이블은 8개다. 모든 요청이 공유하는 정보는 `family_request`에 두고, 용돈에만 있는 금액과 필요 시점은 따로 뺀다. 결재로 치면 공통 문서 정보와 양식별 데이터를 나누는 것과 같다.
 
 *Diagram: 요청 테이블 하나를 중심으로, 용돈일 때만 금액이 붙는다*
 
@@ -139,6 +139,7 @@ family · 가족 이름\
 member · 역할 (부모 / 자녀) · 생년월일 · 공개 범위 (자녀만)\
 allowance\_entry · 받은 자녀, 어느 달, 금액 · 정기 용돈이면 요청 없음\
 family\_expense · 어느 달, 카테고리, 합계 · 달마다 카테고리당 한 줄\
+spending\_change · 어느 달, 어느 칸, 고친 부모, 이전 금액, 시각 · 고칠 때마다 한 줄\
 family\_request · 종류, 제목, 사유, 상태 · 이전 요청 (재요청일 때) · 멱등성 키\
 allowance\_request · 용돈 요청일 때만 한 줄 · 금액, 필요 시점\
 request\_approver · 결정할 사람마다 한 줄 · 승인 / 반려, 이유, 시각\
@@ -181,7 +182,8 @@ CREATE TABLE family_request (
   status               VARCHAR(20) NOT NULL,   -- PENDING, APPROVED, REJECTED
   previous_request_id  BIGINT REFERENCES family_request(id),
   idempotency_key      CHAR(36) NOT NULL,      -- 유니크 제약은 "중복 요청 방지" 참고
-  created_at           TIMESTAMP NOT NULL
+  created_at           TIMESTAMP NOT NULL,
+  result_seen_at       TIMESTAMP               -- 올린 사람이 결과를 열어본 때. 결재 상태와는 상관없다
 );
 
 CREATE TABLE request_approver (
@@ -214,6 +216,17 @@ CREATE TABLE family_expense (
   category       VARCHAR(20) NOT NULL,
   amount         BIGINT NOT NULL,
   UNIQUE (family_id, expense_month, category)
+);
+
+CREATE TABLE spending_change (           -- 살림 칸을 고친 기록. 쌓기만 하고 부모에게만 보여준다
+  id             BIGINT PRIMARY KEY,
+  family_id      BIGINT NOT NULL REFERENCES family(id),
+  expense_month  CHAR(7) NOT NULL,
+  category       VARCHAR(20),                     -- 지출 칸이면 카테고리
+  child_id       BIGINT REFERENCES member(id),    -- 정기 용돈 칸이면 자녀. 둘 중 하나만 있다
+  changed_by     BIGINT NOT NULL REFERENCES member(id),
+  before_amount  BIGINT,                          -- 적지 않은 칸이었으면 NULL
+  changed_at     TIMESTAMP NOT NULL
 );
 ```
 

@@ -2,6 +2,7 @@ package com.family.app.spending;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 import java.time.YearMonth;
 import java.time.ZoneId;
@@ -153,6 +154,31 @@ class SpendingTest extends IntegrationTest {
         assertThat(spending.view(member(MOM), MONTH).expenses())
                 .contains(new SpendingView.Expense(ExpenseCategory.LIVING, "생활비", null));
         assertThat(count("family_expense")).isZero();
+    }
+
+    @Test
+    void 칸마다_마지막으로_고친_사람과_그_전_금액을_부모에게만_알려준다() {
+        spending.update(member(MOM), MONTH, living(null, 300_000L));
+        spending.update(member(DAD), MONTH, living(300_000L, 350_000L));
+        // 같은 금액을 다시 보낸 것은 고친 것이 아니다
+        spending.update(member(MOM), MONTH, living(350_000L, 350_000L));
+        spending.update(member(MOM), MONTH, new SpendingUpdate(Map.of(), Map.of(MINJUN, new Change(0L, 50_000L))));
+
+        assertThat(spending.view(member(MOM), MONTH).lastChanges())
+                .extracting(SpendingView.LastChange::category, SpendingView.LastChange::childId,
+                        SpendingView.LastChange::by, SpendingView.LastChange::before)
+                .containsExactlyInAnyOrder(tuple(ExpenseCategory.LIVING, null, "아빠", 300_000L),
+                        tuple(null, MINJUN, "엄마", 0L));
+        assertThat(count("spending_change")).isEqualTo(3);
+
+        // 지운 칸도 누가 지웠는지 남는다
+        spending.update(member(DAD), MONTH, living(350_000L, null));
+        assertThat(spending.view(member(MOM), MONTH).lastChanges())
+                .anySatisfy(c -> assertThat(c.before()).isEqualTo(350_000L));
+        assertThat(spending.view(member(MOM), MONTH.plusMonths(1)).lastChanges()).isEmpty();
+        assertThat(spending.view(member(NEIGHBOR), MONTH).lastChanges()).isEmpty();
+        assertThat(spending.view(member(MINJUN), MONTH).lastChanges()).isEmpty();
+        assertThat(spending.view(member(SEOYEON), MONTH).lastChanges()).isEmpty();
     }
 
     @Test

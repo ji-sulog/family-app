@@ -14,6 +14,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -44,6 +45,9 @@ public class FamilyRequest {
     @JdbcTypeCode(SqlTypes.CHAR)
     private String idempotencyKey;
     private Instant createdAt;
+    /** 결재와 상관없는 값이라 FamilyRequestRepository.markResultSeen으로만 바꾼다. */
+    @Column(insertable = false, updatable = false)
+    private Instant resultSeenAt;
     @OneToMany(mappedBy = "request", cascade = CascadeType.PERSIST)
     private List<RequestApprover> approvers = new ArrayList<>();
     @OneToOne(mappedBy = "request", cascade = CascadeType.PERSIST)
@@ -141,6 +145,10 @@ public class FamilyRequest {
         return familyId.equals(member.getFamilyId())
                 && (member.isParent() || requester.getId().equals(member.getId())
                         || approvers.stream().anyMatch(a -> a.isFor(member)));
+    }
+
+    boolean hasNewResultFor(Member member) {
+        return status != RequestStatus.PENDING && resultSeenAt == null && requester.getId().equals(member.getId());
     }
 
     public boolean isApproved() {

@@ -20,6 +20,14 @@ const quick = (type: FamilyRequest['type'], decision: Decision) => {
   return decision === 'APPROVED' ? ['좋은 생각이야', '같이 하자'] : ['저녁에 같이 얘기하자', '이유를 더 듣고 싶어'];
 };
 
+// shortcut: 공동 지출이 아닌 항목 이름을 화면에도 적어둔다. ExpenseCategory의 항목이 바뀌면 함께 고친다
+const caution = (type: FamilyRequest['type'], decision: Decision) => {
+  if (decision === 'APPROVED' && type === 'VISIBILITY') {
+    return '승인하면 생활비, 교육비, 주거·통신, 기타와 가족 지출 합계도 보여요. 보이는 범위는 가족 탭에서 다시 바꿀 수 있어요.';
+  }
+  return decision === 'APPROVED' && type === 'ALLOWANCE' ? '돈은 승인한 사람이 직접 보내요. 결정하면 바꿀 수 없어요.' : '결정하면 바꿀 수 없어요.';
+};
+
 const DecideContext = createContext<(request: FamilyRequest, decision: Decision) => void>(() => {});
 
 /** 결정하는 창을 연다. */
@@ -76,7 +84,7 @@ function DecisionSheet({ request, decision, onClose }: { request: FamilyRequest;
           <View tabIndex={-1} style={styles.head}>
             <Text accessibilityRole="header" style={styles.title}>{title}</Text>
             <Text style={styles.what}>{request.requesterName} · {request.amount != null ? won(request.amount) : request.title}</Text>
-            {!tooLate && <Sub>결정하면 바꿀 수 없어요</Sub>}
+            {!tooLate && <Sub>{caution(request.type, decision)}</Sub>}
           </View>
           {tooLate ? (
             <>

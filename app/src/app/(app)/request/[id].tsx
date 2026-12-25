@@ -1,14 +1,16 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { api, type FamilyRequest } from '../../../api';
 import { ApprovalBox } from '../../../components/Approval';
 import { useDecide } from '../../../components/DecisionSheet';
-import { TYPE } from '../../../components/RequestCard';
+import { RetryNote, TYPE } from '../../../components/RequestCard';
 import { Button, Card, LoadState, Notice, Screen, Section, Sub, TextLink } from '../../../components/ui';
-import { dateTime, won } from '../../../format';
+import { dateTime, josa, won } from '../../../format';
 import { useLoad } from '../../../hooks';
 import { useRequests } from '../../../requests';
-import { useMe } from '../../../session';
+import { useMe, useSession } from '../../../session';
+import { useShare, WEB_URL } from '../../../share';
 import { colors } from '../../../theme';
 import { Text } from '../../../components/Text';
 
@@ -18,15 +20,21 @@ const RULE = {
   AGENDA: '고른 사람이 모두 승인해야 통과돼요. 한 명이라도 반려하면 끝나요.',
 };
 const APPROVED_FOR_PARENT = {
-  ALLOWANCE: '승인한 달의 용돈에 더해졌어요. 돈은 쓰던 앱에서 보내주세요.',
   VISIBILITY: '이제 가족의 모든 지출을 함께 봐요.',
   AGENDA: '모두 같은 마음이네요.',
 };
 const APPROVED_FOR_CHILD = {
   ...APPROVED_FOR_PARENT,
-  ALLOWANCE: '승인한 달의 내 용돈에 더해졌어요. 돈은 부모님이 따로 보내주실 거예요.',
   VISIBILITY: '이제 모든 지출을 볼 수 있어요.',
 };
+/** 앱은 돈을 옮기지 않는다. 부모가 둘이면 서로 보낸 줄 알 수 있어서, 승인한 사람이 보낸다고 이름을 적는다. */
+function approvedText(r: FamilyRequest, me: { id: number; isParent: boolean }) {
+  if (r.type !== 'ALLOWANCE') return (me.isParent ? APPROVED_FOR_PARENT : APPROVED_FOR_CHILD)[r.type];
+  const approver = r.approvers.find((a) => a.decision === 'APPROVED')!;
+  if (!me.isParent) return `승인한 달의 내 용돈에 더해졌어요. 돈은 승인한 ${josa(approver.name, '이', '가')} 따로 보내주실 거예요.`;
+  return `승인한 달의 용돈에 더해졌어요. ${approver.memberId === me.id ? '돈은 승인한 내가 쓰던 앱에서 보내주면 돼요.'
+    : `돈은 승인한 ${josa(approver.name, '이', '가')} 보낼 차례예요.`}`;
+}
 const FORM = { ALLOWANCE: 'allowance', VISIBILITY: 'visibility', AGENDA: 'agenda' };
 const STATUS = { PENDING: '기다리는 중', APPROVED: '승인됐어요', REJECTED: '반려됐어요' };
 
@@ -36,10 +44,18 @@ export default function RequestScreen() {
   const { data: list, reload: reloadList, isMyTurn, canRetry } = useRequests();
   const loaded = useLoad(() => api.request(id));
   const decide = useDecide();
-  const { isParent } = useMe();
+  const me = useMe();
+  const locked = useSession().status === 'locked';
+  const share = useShare();
   // 목록이 15초마다 새로워지므로 목록에 있으면 그쪽을 쓴다
   const r: FamilyRequest | undefined = list?.find((item) => item.id === id) ?? loaded.data;
   const reload = async () => { await Promise.all([loaded.reload(), reloadList()]); };
+
+  const unseen = !!r?.newResult && !locked;
+  useEffect(() => {
+    // 실패해도 새 결과로 남아 있어 다음에 열 때 다시 남긴다
+    if (unseen) void api.markResultSeen(id).then(reloadList, () => {});
+  }, [unseen, id, reloadList]);
 
   if (!r) {
     return (
@@ -63,13 +79,20 @@ export default function RequestScreen() {
     >
       {r.status === 'APPROVED' && (
         <Notice mood="yay" title="도장 꾹! 승인됐어요"
-          text={(isParent ? APPROVED_FOR_PARENT : APPROVED_FOR_CHILD)[r.type]} />
+          text={approvedText(r, me)} />
       )}
       {canRetry(r) && <Notice mood="oops" title="이번에는 반려됐어요" text="이유를 읽어보고 고쳐서 다시 올릴 수 있어요." />}
 
       <View style={{ gap: 10 }}>
         <ApprovalBox request={r} />
         {r.status === 'PENDING' && <Sub>{RULE[r.type]}</Sub>}
+        <RetryNote request={r} />
+        {r.status === 'PENDING' && r.requesterId === me.id && (
+          // 형제가 함께 있는 방에 보낼 수 있어서 금액과 이유는 넣지 않는다
+          <Button kind="plain" icon="paper-plane-outline" label="메신저로 알리기"
+            onPress={() => share(`${josa(me.name, '이', '가')} ${r.type === 'AGENDA' ? '의제를' : `${TYPE[r.type].label} 요청을`} 올렸어요. 확인해주세요.\n${WEB_URL}/request/${r.id}`,
+              '복사하지 못했어요. 가족에게 직접 알려주세요')} />
+        )}
       </View>
 
       <Section title={r.type === 'ALLOWANCE' ? '어디에 쓰나요' : '이유'}>

@@ -73,6 +73,25 @@ class AllowanceApiTest extends IntegrationTest {
     }
 
     @Test
+    void 끝난_결과는_올린_사람이_열어볼_때까지_새_결과로_알려준다() throws Exception {
+        long id = submit(MINJUN, null);
+        String uri = "/api/requests/" + id;
+        // 대기 중에는 봤다고 해도 남지 않는다
+        assertThat(post(MINJUN, uri + "/seen", "")).hasStatus(204);
+        assertThat(get(MINJUN, uri)).bodyJson().extractingPath("$.newResult").isEqualTo(false);
+
+        assertThat(post(MOM, uri + "/decision", "{\"decision\": \"APPROVED\"}")).bodyJson().extractingPath("$.newResult").isEqualTo(false);
+        assertThat(post(DAD, uri + "/seen", "")).hasStatus(204);
+        assertThat(get(MINJUN, "/api/requests")).bodyJson().extractingPath("$[0].newResult").isEqualTo(true);
+        // 아이가 봤는지는 부모에게 알려주지 않는다
+        assertThat(get(DAD, uri)).bodyJson().extractingPath("$.newResult").isEqualTo(false);
+
+        assertThat(post(MINJUN, uri + "/seen", "")).hasStatus(204);
+        assertThat(get(MINJUN, "/api/requests")).bodyJson().extractingPath("$[0].newResult").isEqualTo(false);
+        assertThat(get(MINJUN, uri)).bodyJson().extractingPath("$.status").isEqualTo("APPROVED");
+    }
+
+    @Test
     void 결정자가_아니거나_다른_가족이면_결정할_수_없다() throws Exception {
         long id = submit(MINJUN, null);
         String approve = "{\"decision\": \"APPROVED\"}";
