@@ -6,6 +6,7 @@ import { RequestCard } from '../../../components/RequestCard';
 import { Button, Card, Empty, LoadState, Notice, Screen, Section, Sub, TextLink } from '../../../components/ui';
 import { josa, monthName, thisMonth, won } from '../../../format';
 import { useLoad } from '../../../hooks';
+import { useUnreadLetters } from '../../../letters';
 import { useRequests } from '../../../requests';
 import { useMe } from '../../../session';
 import { colors } from '../../../theme';
@@ -21,6 +22,7 @@ export default function Home() {
   const month = thisMonth();
   const spending = useLoad(() => api.spending(month), { version: requests.approvedCount });
   const { data, family, mine, results, waiting } = requests;
+  const { unread, reload: reloadUnread } = useUnreadLetters();
 
   const alone = me.isParent && family?.length === 1;
   const notJoined = me.isParent ? family?.filter((m) => !m.joined) ?? [] : [];
@@ -34,7 +36,7 @@ export default function Home() {
 
   return (
     <Screen title={title} sub={`${me.familyName} · ${me.name}`}
-      onRefresh={async () => { await Promise.all([requests.reload(), spending.reload()]); }}
+      onRefresh={async () => { await Promise.all([requests.reload(), spending.reload(), reloadUnread()]); }}
       top={family && <FamilyRow members={family} turns={turns} />}
       header={(
         <View style={styles.actions}>
@@ -65,6 +67,12 @@ export default function Home() {
           action={results.length > MAX_CARDS && <TextLink label={`${results.length}건 모두 보기`} onPress={() => router.push('/requests')} />}>
           {results.slice(0, MAX_CARDS).map((r) => <RequestCard key={r.id} request={r} />)}
         </Section>
+      )}
+
+      {!!unread?.count && (
+        <Notice mood="hello" title={`${josa(unread.senders.join(', '), '이', '가')} 편지를 보냈어요`} text={`안 읽은 편지가 ${unread.count}통 있어요.`}>
+          <Button kind="plain" icon="mail-outline" label="편지 보러 가기" onPress={() => router.push('/letters')} />
+        </Notice>
       )}
 
       {arrived.length > 0 && (
