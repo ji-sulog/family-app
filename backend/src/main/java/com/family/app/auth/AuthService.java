@@ -27,17 +27,19 @@ class AuthService {
     private final FamilyRepository families;
     private final MemberRepository members;
     private final PinRepository pins;
+    private final InvitationService invitationService;
     private final PasswordEncoder encoder;
     private final Clock clock;
     private final String unknownUserHash;
 
     AuthService(AccountRepository accounts, InvitationRepository invitations, FamilyRepository families,
-            MemberRepository members, PinRepository pins, PasswordEncoder encoder, Clock clock) {
+            MemberRepository members, PinRepository pins, InvitationService invitationService, PasswordEncoder encoder, Clock clock) {
         this.accounts = accounts;
         this.invitations = invitations;
         this.families = families;
         this.members = members;
         this.pins = pins;
+        this.invitationService = invitationService;
         this.encoder = encoder;
         this.clock = clock;
         this.unknownUserHash = encoder.encode("no-such-user");
@@ -110,7 +112,7 @@ class AuthService {
     }
 
     private DomainException loggedOut(Member me) {
-        members.endLogins(me.getId());
+        invitationService.endLogins(me.getId());
         return new DomainException(Kind.UNAUTHENTICATED, "다섯 번 틀려서 로그아웃했어요. 다시 들어와서 번호를 새로 정해주세요.");
     }
 
@@ -146,7 +148,7 @@ class AuthService {
     }
 
     /**
-     * 바꾸면 이 기기만 남기고 모두 로그아웃한다. 틀린 횟수를 남겨야 하므로 트랜잭션을 걸지 않고, 로그아웃을 먼저 한다.
+     * 바꾸면 이 기기만 남기고 모두 로그아웃하고, 내가 만들어 둔 링크도 버린다. 틀린 횟수를 남겨야 하므로 트랜잭션을 걸지 않고, 로그아웃을 먼저 한다.
      * 그 사이에 멈춰도 옛 비밀번호로 들어온 기기가 남지 않는다.
      *
      * @param byLink 방금 새 링크로 들어왔으면 지금 비밀번호를 묻지 않는다. 비밀번호까지 잊은 사람이 되찾는 길이다.
@@ -157,7 +159,7 @@ class AuthService {
         if (!byLink && (cmd.current() == null || !matches(account, cmd.current()))) {
             throw new DomainException(Kind.INVALID, "지금 비밀번호가 맞지 않아요.");
         }
-        members.endLogins(me.getId());
+        invitationService.endLogins(me.getId());
         accounts.changePassword(me.getId(), encoder.encode(cmd.password()));
         return new LoginMember(me.getId(), members.findById(me.getId()).orElseThrow().getLoginVersion(), true);
     }

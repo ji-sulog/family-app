@@ -2,7 +2,6 @@ import { randomUUID } from 'expo-crypto';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { launchImageLibraryAsync } from 'expo-image-picker';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { api } from '../../../api';
 import { useToast } from '../../../components/Toast';
@@ -40,7 +39,8 @@ function Form() {
   const router = useRouter();
   const toast = useToast();
   const discard = useDiscardDraft();
-  const [idempotencyKey, setIdempotencyKey] = useState(() => randomUUID());
+  // 답을 못 받고 나갔다가 와서 다시 올려도 같은 사진이게 고른 사진과 함께 남긴다
+  const [savedKey, saveKey] = useDraft<string | null>('idempotencyKey', null);
   const [picked, setPicked] = useDraft<Picked | undefined>('picked', undefined);
   const [caption, setCaption] = useDraft('caption', '');
   const { busy, error, submit } = useSubmit();
@@ -51,12 +51,14 @@ function Form() {
     if (!next) return;
     setPicked(next);
     // 앞 사진이 올라갔는데 답만 못 받았을 수 있다. 같은 키로 보내면 새 사진 대신 앞 사진이 돌아온다
-    setIdempotencyKey(randomUUID());
+    saveKey(null);
   });
   const upload = () => submit(async () => {
-    await api.uploadPhoto({ idempotencyKey, caption: caption.trim(), jpeg: picked!.jpeg });
+    const idempotencyKey = savedKey ?? randomUUID();
+    saveKey(idempotencyKey);
+    const sent = await api.uploadPhoto({ idempotencyKey, caption: caption.trim(), jpeg: picked!.jpeg });
     discard();
-    toast('가족에게 보여줬어요', 'yay');
+    toast(sent.caption === caption.trim() ? '가족에게 보여줬어요' : '앞서 이미 올라갔어요. 한마디는 처음 적은 대로예요', 'yay');
     router.replace('/photos');
   });
 

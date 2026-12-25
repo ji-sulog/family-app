@@ -234,11 +234,13 @@ class AuthTest extends IntegrationTest {
     void 번호를_다섯_번_틀리면_모든_기기에서_로그아웃된다() {
         Cookie first = createFamily("mom_new");
         Cookie second = session(login("mom_new", PASSWORD));
+        String linkForDad = invite(second, registerDad(second));
         for (int i = 0; i < 4; i++) {
             assertThat(unlock(first, "0000")).hasStatus(400);
         }
         assertThat(unlock(first, "0000")).hasStatus(401);
 
+        assertThat(join(linkForDad)).hasStatus(400);
         assertThat(unlock(first, PIN)).hasStatus(401);
         assertThat(me(second)).hasStatus(401);
         assertThat(me(session(login("mom_new", PASSWORD)))).hasStatusOk();
@@ -385,6 +387,8 @@ class AuthTest extends IntegrationTest {
     void 비밀번호를_바꾸면_이_기기만_남고_새_비밀번호로만_들어온다() {
         Cookie phone = createFamily("mom_new");
         Cookie laptop = session(login("mom_new", PASSWORD));
+        // 남이 엄마의 기기를 잡고 아빠의 링크를 만들어 두었다
+        String linkForDad = invite(laptop, registerDad(laptop));
 
         assertThat(changePassword(phone, "\"wrong-pass\"", "brand-new1")).hasStatus(400);
         assertThat(changePassword(phone, "null", "brand-new1")).hasStatus(400);
@@ -396,6 +400,7 @@ class AuthTest extends IntegrationTest {
         assertThat(me(session(changed))).hasStatusOk();
         assertThat(me(phone)).hasStatus(401);
         assertThat(me(laptop)).hasStatus(401);
+        assertThat(join(linkForDad)).hasStatus(400);
         assertThat(login("mom_new", PASSWORD)).hasStatus(401);
         assertThat(login("mom_new", "brand-new1")).hasStatus(204);
     }

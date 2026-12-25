@@ -1,6 +1,8 @@
 package com.family.app.photo;
 
 import java.util.List;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 
 import com.family.app.common.DomainException;
 import com.family.app.common.DomainException.Kind;
@@ -18,6 +20,8 @@ class PhotoService {
     record PhotoPage(List<PhotoView> photos, boolean hasMore) {
     }
 
+    /** 한 장을 그리는 데 수십 MB가 든다. 한꺼번에 몰리면 결재할 메모리까지 다 쓰므로 두 장씩만 그린다. */
+    private final Semaphore drawing = new Semaphore(2);
     private final PhotoWriter writer;
     private final PhotoRepository photos;
     private final PhotoStore store;
@@ -33,7 +37,7 @@ class PhotoService {
      * 여기에 트랜잭션을 걸면 제약 위반 뒤 rollback-only가 되어 그 사진을 돌려줄 수 없다.
      */
     PhotoView submit(Member me, PhotoUpload cmd) {
-        PhotoImage.Pair images = PhotoImage.redraw(cmd.jpeg());
+        PhotoImage.Pair images = redraw(cmd.jpeg());
         try {
             return writer.save(me, cmd, images);
         } catch (DataIntegrityViolationException e) {
@@ -42,6 +46,22 @@ class PhotoService {
                 throw new DomainException(Kind.CONFLICT, "사진 올리기를 다시 열고 올려주세요.");
             }
             return get(me, existing.getId());
+        }
+    }
+
+    private PhotoImage.Pair redraw(byte[] file) {
+        try {
+            if (!drawing.tryAcquire(10, TimeUnit.SECONDS)) {
+                throw new DomainException(Kind.TOO_MANY, "지금 올라오는 사진이 많아요. 잠시 뒤 다시 올려주세요.");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
+        try {
+            return PhotoImage.redraw(file);
+        } finally {
+            drawing.release();
         }
     }
 

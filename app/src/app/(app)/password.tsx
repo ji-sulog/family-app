@@ -24,7 +24,8 @@ export default function PasswordScreen() {
     : !validPassword(password) ? '새 비밀번호를 영문, 숫자, 기호로 8자 이상 적어주세요.' : undefined;
   const leave = () => (router.canGoBack() ? router.back() : router.replace('/'));
   const save = () => submit(async () => {
-    await api.changePassword({ current: data.needsCurrent ? current : null, password });
+    // 화면을 켜둔 사이 10분이 지났으면 지금 비밀번호 칸이 나타나게 다시 읽는다
+    await api.changePassword({ current: data.needsCurrent ? current : null, password }).catch((e) => { void reload(); throw e; });
     await refresh();
     toast('비밀번호를 바꿨어요');
     leave();

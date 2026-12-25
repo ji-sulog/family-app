@@ -13,6 +13,7 @@ import com.family.app.common.DomainException.Kind;
 
 import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
+import javax.imageio.ImageReadParam;
 import javax.imageio.ImageReader;
 import javax.imageio.ImageWriteParam;
 import javax.imageio.ImageWriter;
@@ -56,7 +57,10 @@ record PhotoImage(int width, int height, byte[] jpeg) {
             if (reader.getWidth(0) > MAX_SIDE || reader.getHeight(0) > MAX_SIDE) {
                 throw new DomainException(Kind.INVALID, "사진이 너무 커요. 앱을 새로 열고 다시 올려주세요.");
             }
-            return reader.read(0);
+            // 같은 그림을 겹쳐 그리는 횟수. 정상 사진은 열 번쯤이고, 묶지 않으면 수십 KB짜리 파일이 몇 분을 붙잡는다
+            ImageReadParam param = reader.getDefaultReadParam();
+            param.setSourceProgressivePasses(0, 20);
+            return reader.read(0, param);
         } finally {
             reader.dispose();
         }

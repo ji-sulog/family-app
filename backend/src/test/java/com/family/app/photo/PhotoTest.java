@@ -7,6 +7,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
@@ -18,7 +19,9 @@ import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
+import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
+import javax.imageio.ImageWriteParam;
 
 class PhotoTest extends IntegrationTest {
 
@@ -67,6 +70,15 @@ class PhotoTest extends IntegrationTest {
         assertThat(upload(MOM, UUID.randomUUID(), "가".repeat(201), whole)).hasStatus(400);
         assertThat(count("photo")).isZero();
         assertThat(count("photo_image")).isZero();
+    }
+
+    /** 같은 자리를 겹쳐 그리라는 명령은 16바이트면 하나 더 적을 수 있다. 다 따르면 41KB짜리 파일에 20초가 넘게 걸린다. */
+    @Test
+    void 겹쳐_그리기를_천_번_적은_파일도_금방_끝난다() throws Exception {
+        byte[] file = repeatLastScan(progressive(2048, 2048), 1000);
+        long start = System.nanoTime();
+        assertThat(upload(MOM, UUID.randomUUID(), "", file)).hasStatusOk();
+        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(8));
     }
 
     @Test
@@ -151,6 +163,34 @@ class PhotoTest extends IntegrationTest {
 
     private static byte[] jpeg(int width, int height) throws IOException {
         return encode(new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB), "jpeg");
+    }
+
+    private static byte[] progressive(int width, int height) throws IOException {
+        var writer = ImageIO.getImageWritersByFormatName("jpeg").next();
+        var bytes = new ByteArrayOutputStream();
+        try (var out = ImageIO.createImageOutputStream(bytes)) {
+            var param = writer.getDefaultWriteParam();
+            param.setProgressiveMode(ImageWriteParam.MODE_DEFAULT);
+            writer.setOutput(out);
+            writer.write(null, new IIOImage(new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB), null, null), param);
+        }
+        writer.dispose();
+        return bytes.toByteArray();
+    }
+
+    /** 마지막 스캔(SOS부터 EOI 앞까지)을 여러 번 이어 붙인다. */
+    private static byte[] repeatLastScan(byte[] jpeg, int times) {
+        int end = jpeg.length - 2, scan = end;
+        while ((jpeg[scan] & 0xFF) != 0xFF || (jpeg[scan + 1] & 0xFF) != 0xDA) {
+            scan--;
+        }
+        var out = new ByteArrayOutputStream();
+        out.write(jpeg, 0, end);
+        for (int i = 0; i < times; i++) {
+            out.write(jpeg, scan, end - scan);
+        }
+        out.write(jpeg, end, 2);
+        return out.toByteArray();
     }
 
     private static byte[] png() throws IOException {
