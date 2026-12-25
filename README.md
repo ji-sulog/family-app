@@ -1,6 +1,6 @@
 # 우리 집 살림
 
-우리 집 일을 같이 정하고, 살림을 같이 보는 가족 앱. 용돈·의제·공개 범위 요청을 올리고 결정하는 작은 결재 엔진 위에 월별 가족 지출을 얹었다.
+우리 집 일을 같이 정하고, 살림을 같이 보는 가족 앱. 용돈·의제·공개 범위 요청을 올리고 결정하는 작은 결재 엔진 위에 월별 가족 지출을 얹었다. 편지와 사진은 결재 코드를 고치지 않고 더한 모듈이다.
 
 - 설계: [docs/design.md](docs/design.md)
 - 핵심 코드와 그렇게 짠 이유: [docs/notes.md](docs/notes.md)
@@ -11,7 +11,7 @@
 | 앱 | React Native(Expo, Expo Router), TypeScript |
 | 테스트 | JUnit, Testcontainers |
 
-> 아직 배포하지 않았다. 배포 전에 필요한 것은 [docs/notes.md](docs/notes.md)의 "아직 없는 것"에 있다.
+> 아직 배포하지 않았다. 남은 일은 [docs/notes.md](docs/notes.md)의 "아직 없는 것"에 있다.
 
 ## 실행
 
@@ -66,6 +66,30 @@ $env:APP_ADMIN_PASSWORD_HASH = '1번에서 나온 해시'
 ```
 
 세션 쿠키가 하나라서, 관리자로 로그인하면 그 브라우저의 가족 로그인은 끊긴다. 시크릿 창에서 여는 것이 편하다.
+
+## 배포하기
+
+서버 한 대에 웹, 백엔드, DB를 함께 올린다. 도메인 하나와 Docker가 필요하고, 도메인이 그 서버를 가리키고 80, 443 포트가 열려 있으면 HTTPS 인증서는 알아서 받는다.
+
+```sh
+cp .env.example .env      # 도메인과 DB 비밀번호를 채운다
+docker compose -f compose.prod.yaml up -d --build --wait
+```
+
+- 바깥에는 `web`(Caddy)만 열린다. 화면과 API가 한 주소라서 CORS가 필요 없고, 백엔드와 DB에는 바깥에서 닿지 않는다.
+- 비밀번호 없이 들어가는 개발용 기능은 `local` 프로필과 개발용 화면에만 있어서 배포판에는 없다.
+- DB 비밀번호는 처음 켤 때 정해진다. 나중에 `.env`만 바꾸면 백엔드가 DB에 들어가지 못한다.
+- 새 버전은 `git pull` 뒤에 같은 명령을 다시 실행한다. 테이블 변경은 켜질 때 저절로 된다.
+
+백업은 하루에 한 번 돌리고, 파일은 다른 곳에 둔다. 편지와 사진까지 모두 들어 있으므로 아무나 열 수 없는 곳이어야 한다.
+
+```sh
+docker compose -f compose.prod.yaml exec -T db pg_dump -U family -Fc family > family-$(date +%F).dump
+# 되돌리기. 지금 있는 내용을 덮어쓴다
+docker compose -f compose.prod.yaml stop backend
+docker compose -f compose.prod.yaml exec -T db pg_restore -U family -d family --clean --if-exists < family-2026-12-25.dump
+docker compose -f compose.prod.yaml start backend
+```
 
 ## 폰에서 켜기
 

@@ -2,7 +2,7 @@ import { useFonts } from 'expo-font';
 import { Stack, usePathname } from 'expo-router';
 import { useEffect, useRef } from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { ActivityIndicator, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Lock } from '../components/Lock';
 import { ToastProvider, useToast } from '../components/Toast';
@@ -15,14 +15,6 @@ import { colors, PHONE } from '../theme';
 const DevSwitcher = __DEV__
   ? (require('../components/DevSwitcher') as typeof import('../components/DevSwitcher')).DevSwitcher
   : null;
-
-// 한글이 단어 중간에서 줄이 바뀌지 않게 한다. iOS와 안드로이드는 시스템 설정을 따른다.
-if (Platform.OS === 'web') {
-  document.body.style.wordBreak = 'keep-all';
-  document.documentElement.lang = 'ko';
-  // 안드로이드 크롬은 키보드가 올라와도 화면을 줄이지 않아서, 바닥 버튼이 키보드에 가려진다
-  document.querySelector<HTMLMetaElement>('meta[name=viewport]')!.content += ', interactive-widget=resizes-content';
-}
 
 export default function RootLayout() {
   // 글꼴을 못 받아도 기본 글꼴로 앱은 열린다

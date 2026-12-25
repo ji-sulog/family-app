@@ -1,0 +1,51 @@
+# 서버 한 대에 올리는 구성. 쓰는 법은 README의 "배포하기"에 있다.
+#   docker compose -f compose.prod.yaml up -d --build --wait
+name: family-app-prod
+services:
+  web:
+    build: app
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?.env에 도메인을 적어주세요}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy:/data            # HTTPS 인증서. 지우면 다시 받아야 한다
+    depends_on:
+      backend:
+        condition: service_started
+
+  backend:                     # 바깥에 포트를 열지 않는다. web을 거쳐서만 들어온다
+    build: backend
+    restart: unless-stopped
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/family
+      SPRING_DATASOURCE_USERNAME: family
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?.env에 DB 비밀번호를 적어주세요}
+      # web이 알려주는 접속 주소와 https를 믿는다. 없으면 모두 한 주소에서 온 것으로 세고, 화면의 요청도 다른 사이트로 보고 막는다
+      SERVER_FORWARD_HEADERS_STRATEGY: native
+      APP_ADMIN_LOGIN_ID: ${APP_ADMIN_LOGIN_ID:-}
+      APP_ADMIN_PASSWORD_HASH: ${APP_ADMIN_PASSWORD_HASH:-}
+      TZ: Asia/Seoul
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: family
+      POSTGRES_USER: family
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U family"]
+      interval: 5s
+      retries: 20
+
+volumes:
+  db:
+  caddy:

@@ -40,7 +40,7 @@ function Form() {
   const router = useRouter();
   const toast = useToast();
   const discard = useDiscardDraft();
-  const [idempotencyKey] = useState(() => randomUUID());
+  const [idempotencyKey, setIdempotencyKey] = useState(() => randomUUID());
   const [picked, setPicked] = useDraft<Picked | undefined>('picked', undefined);
   const [caption, setCaption] = useDraft('caption', '');
   const { busy, error, submit } = useSubmit();
@@ -48,7 +48,10 @@ function Form() {
 
   const choose = () => picking.submit(async () => {
     const next = await pick();
-    if (next) setPicked(next);
+    if (!next) return;
+    setPicked(next);
+    // 앞 사진이 올라갔는데 답만 못 받았을 수 있다. 같은 키로 보내면 새 사진 대신 앞 사진이 돌아온다
+    setIdempotencyKey(randomUUID());
   });
   const upload = () => submit(async () => {
     await api.uploadPhoto({ idempotencyKey, caption: caption.trim(), jpeg: picked!.jpeg });

@@ -1,0 +1,29 @@
+# 화면과 API를 한 주소에서 연다. 주소가 도메인이면 HTTPS 인증서를 알아서 받고 갱신한다.
+{$SITE_ADDRESS} {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		Content-Security-Policy "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+		-Server
+	}
+
+	handle /api/* {
+		# 사진 한 장(5MB)을 base64로 적은 것보다 조금 크게
+		request_body {
+			max_size 8MB
+		}
+		reverse_proxy backend:8080
+	}
+
+	handle {
+		root * /srv
+		# 이름에 해시가 든 파일만 오래 저장한다. 나머지는 새로 배포하면 바로 바뀌어야 한다
+		@hashed path /_expo/static/* /assets/*
+		header @hashed Cache-Control "public, max-age=31536000, immutable"
+		header ?Cache-Control no-cache
+		try_files {path} /index.html
+		file_server
+	}
+}
