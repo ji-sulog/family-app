@@ -10,7 +10,10 @@ import com.family.app.admin.AdminService.LetterBody;
 import com.family.app.auth.InvitationService.InvitationView;
 import com.family.app.member.MemberService.MemberView;
 
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -55,6 +58,12 @@ class AdminController {
     @GetMapping("/letters/{id}")
     LetterBody openLetter(@PathVariable Long id) {
         return service.openLetter(id);
+    }
+
+    /** 기록이 빠지지 않게 브라우저에도 남겨두지 않는다. */
+    @GetMapping("/photos/{id}/image")
+    ResponseEntity<byte[]> openPhoto(@PathVariable Long id) {
+        return ResponseEntity.ok().contentType(MediaType.IMAGE_JPEG).cacheControl(CacheControl.noStore()).body(service.openPhoto(id));
     }
 
     @PutMapping("/members/{id}/name")

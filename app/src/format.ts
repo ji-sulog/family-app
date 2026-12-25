@@ -23,7 +23,7 @@ export function monthName(month: string) {
 const pad = (n: number) => String(n).padStart(2, '0');
 
 /** "12월 25일". 올해가 아니면 연도도 적는다. */
-function day(d: Date) {
+export function day(d: Date) {
   const date = `${d.getMonth() + 1}월 ${d.getDate()}일`;
   return d.getFullYear() === new Date().getFullYear() ? date : `${d.getFullYear()}년 ${date}`;
 }

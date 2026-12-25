@@ -78,6 +78,22 @@ export type Letter = LetterEnvelope & { body: string };
 
 export type UnreadLetters = { count: number; senders: string[] };
 
+/** 우리 가족 모두가 본다. 그림은 api.photoImage로 따로 받는다. */
+export type Photo = {
+  id: number;
+  uploaderId: number;
+  uploaderName: string;
+  /** 안 적었으면 빈 글 */
+  caption: string;
+  width: number;
+  height: number;
+  uploadedAt: string;
+  /** 올린 사람과 부모만 지운다. */
+  canDelete: boolean;
+};
+
+export type PhotoPage = { photos: Photo[]; hasMore: boolean };
+
 export class ApiError extends Error {
   constructor(message: string, readonly status: number) {
     super(message);
@@ -96,7 +112,7 @@ export const setOnStopped = (handler: typeof onStopped) => {
   onStopped = handler;
 };
 
-export async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function send(method: string, path: string, body?: unknown): Promise<Response> {
   let response: Response;
   try {
     // 세션은 쿠키에 있다. 스크립트에서 읽을 수 없고 요청에만 붙는다.
@@ -119,8 +135,23 @@ export async function call<T>(method: string, path: string, body?: unknown): Pro
     const problem = await response.json().catch(() => null);
     throw new ApiError(problem?.detail ?? '문제가 생겼어요. 잠시 뒤 다시 해주세요.', response.status);
   }
-  const text = await response.text();
+  return response;
+}
+
+export async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const text = await (await send(method, path, body)).text();
   return (text ? JSON.parse(text) : undefined) as T;
+}
+
+/** 받은 그림을 화면에 바로 쓸 수 있는 주소로 바꾼다. */
+export async function toImageUri(response: Response): Promise<string> {
+  const blob = await response.blob();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.onerror = () => reject(new ApiError('사진을 보여줄 수 없어요.', 0));
+    reader.readAsDataURL(blob);
+  });
 }
 
 export const api = {
@@ -131,10 +162,10 @@ export const api = {
     call<void>('POST', '/api/auth/families', body),
   openInvitation: (token: string) => call<{ familyName: string; name: string; lastJoinedAt: string | null }>('POST', '/api/auth/invitation', { token }),
   join: (body: { token: string; pin: string }) => call<void>('POST', '/api/auth/join', body),
-  /** 번호를 잊었을 때 아이디로 다시 들어올 수 있는지. 잠겨 있어도 답한다. */
   /** 지금 비밀번호를 먼저 넣어야 하는지. 새 링크로 막 들어왔으면 묻지 않는다. */
   password: () => call<{ needsCurrent: boolean }>('GET', '/api/password'),
   changePassword: (body: { current: string | null; password: string }) => call<void>('PUT', '/api/password', body),
+  /** 번호를 잊었을 때 아이디로 다시 들어올 수 있는지. 잠겨 있어도 답한다. */
   wayBack: () => call<{ hasPassword: boolean }>('GET', '/api/auth/way-back'),
   unlock: (pin: string) => call<void>('POST', '/api/auth/unlock', { pin }),
   registerMember: (body: { name: string; role: Member['role']; birthDate: string | null }) =>
@@ -181,4 +212,10 @@ export const api = {
   },
   sendLetter: (body: { idempotencyKey: string; body: string; recipientIds: number[]; replyToId: number | null }) =>
     call<Letter>('POST', '/api/letters', body),
+  photos: (before?: number) => call<PhotoPage>('GET', `/api/photos${before ? `?before=${before}` : ''}`),
+  photo: (id: number) => call<Photo>('GET', `/api/photos/${id}`),
+  /** 주소만으로는 열리지 않게, 그림도 다른 요청처럼 로그인한 사람으로 받아온다. */
+  photoImage: async (id: number, size: 'FULL' | 'THUMB') => toImageUri(await send('GET', `/api/photos/${id}/image?size=${size}`)),
+  uploadPhoto: (body: { idempotencyKey: string; caption: string; jpeg: string }) => call<Photo>('POST', '/api/photos', body),
+  removePhoto: (id: number) => call<void>('DELETE', `/api/photos/${id}`),
 };

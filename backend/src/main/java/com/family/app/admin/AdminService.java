@@ -21,6 +21,8 @@ import com.family.app.member.Member;
 import com.family.app.member.MemberRepository;
 import com.family.app.member.MemberService;
 import com.family.app.member.MemberService.MemberView;
+import com.family.app.photo.Photo;
+import com.family.app.photo.PhotoStore;
 import com.family.app.request.RequestReader;
 import com.family.app.request.RequestView;
 import com.family.app.spending.SpendingService;
@@ -43,7 +45,7 @@ class AdminService {
 
     /** @param loginIds 구성원 번호별 로그인 아이디. 없는 사람은 로그아웃하면 새 링크가 있어야 돌아온다. */
     record FamilyView(Long id, String name, List<MemberView> members, Map<Long, String> loginIds, List<RequestView> requests,
-            SpendingView spending, List<Envelope> letters) {
+            SpendingView spending, List<Envelope> letters, List<PhotoNote> photos) {
     }
 
     /** 편지의 겉봉. 내용은 openLetter로 한 통씩 열고, 열 때마다 기록이 남는다. */
@@ -59,12 +61,18 @@ class AdminService {
         }
     }
 
+    /** 사진의 기록. 그림은 openPhoto로 한 장씩 열고, 열 때마다 기록이 남는다. */
+    record PhotoNote(Long id, String uploaderName, String caption, Instant uploadedAt) {
+    }
+
     record LetterBody(String body) {
     }
 
     private final AdminFamilyRepository search;
     private final AdminAuditRepository audits;
     private final AdminLetterRepository letters;
+    private final AdminPhotoRepository photos;
+    private final PhotoStore photoStore;
     private final FamilyRepository families;
     private final MemberRepository members;
     private final MemberService memberService;
@@ -74,11 +82,13 @@ class AdminService {
     private final Clock clock;
 
     AdminService(AdminFamilyRepository search, AdminAuditRepository audits, AdminLetterRepository letters,
-            FamilyRepository families, MemberRepository members, MemberService memberService, InvitationService invitationService,
+            AdminPhotoRepository photos, PhotoStore photoStore, FamilyRepository families, MemberRepository members, MemberService memberService, InvitationService invitationService,
             RequestReader requestReader, SpendingService spendingService, Clock clock) {
         this.search = search;
         this.audits = audits;
         this.letters = letters;
+        this.photos = photos;
+        this.photoStore = photoStore;
         this.families = families;
         this.members = members;
         this.memberService = memberService;
@@ -102,7 +112,7 @@ class AdminService {
                 logins.getOrDefault(f.getId(), List.of()))).toList();
     }
 
-    /** shortcut: 편지는 최근 100통까지만 보여준다. 더 오래된 것을 찾을 일이 생기면 페이지를 나눈다. */
+    /** shortcut: 편지와 사진은 최근 100개까지만 보여준다. 더 오래된 것을 찾을 일이 생기면 페이지를 나눈다. */
     @Transactional
     FamilyView open(Long familyId, YearMonth month) {
         Family family = families.findById(familyId)
@@ -111,7 +121,17 @@ class AdminService {
         return new FamilyView(familyId, family.getName(), memberService.everyone(familyId),
                 search.findLogins(List.of(familyId)).stream().collect(Collectors.toMap(Login::getMemberId, Login::getLoginId)),
                 requestReader.everything(familyId), spendingService.everything(familyId, month),
-                letters.findByFamily(familyId, Limit.of(100)).stream().map(Envelope::of).toList());
+                letters.findByFamily(familyId, Limit.of(100)).stream().map(Envelope::of).toList(),
+                photos.findByFamilyIdOrderByIdDesc(familyId, Limit.of(100)).stream()
+                        .map(p -> new PhotoNote(p.getId(), p.getUploader().getName(), p.getCaption(), p.getUploadedAt())).toList());
+    }
+
+    @Transactional
+    byte[] openPhoto(Long photoId) {
+        Photo photo = photos.findById(photoId)
+                .orElseThrow(() -> new DomainException(Kind.NOT_FOUND, "사진을 찾을 수 없어요."));
+        record(AdminAction.OPEN_PHOTO, photo.getFamilyId(), photoId);
+        return photoStore.findFull(photoId).orElseThrow();
     }
 
     /** 받은 사람의 읽은 시각은 바꾸지 않는다. */

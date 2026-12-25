@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { type TextStyle } from 'react-native';
+import { Image, type TextStyle } from 'react-native';
 import { adminApi, type Envelope, type FamilyDetail, useAdminLogins } from '../../admin';
 import { ApiError, type FamilyRequest, type Invitation, type Member, type Spending } from '../../api';
 import { TYPE } from '../../components/RequestCard';
@@ -38,6 +38,9 @@ export default function AdminFamily() {
           </Section>
           <Section title={data.letters.length === 100 ? '최근 편지 100통' : `편지 ${data.letters.length}통`}>
             {data.letters.map((l) => <LetterCard key={l.id} letter={l} />)}
+          </Section>
+          <Section title={data.photos.length === 100 ? '최근 사진 100장' : `사진 ${data.photos.length}장`}>
+            {data.photos.map((p) => <PhotoCard key={p.id} photo={p} />)}
           </Section>
         </>
       )}
@@ -182,6 +185,21 @@ function LetterCard({ letter: l }: { letter: Envelope }) {
       {body === undefined
         ? <Button kind="plain" grow={false} label="내용 보기" busy={busy} onPress={() => submit(async () => setBody((await adminApi.letter(l.id)).body))} />
         : <Text selectable style={{ color: colors.ink, fontSize: 15, lineHeight: 24 }}>{body}</Text>}
+      <ErrorText>{error}</ErrorText>
+    </Card>
+  );
+}
+
+function PhotoCard({ photo: p }: { photo: FamilyDetail['photos'][number] }) {
+  const [uri, setUri] = useState<string>();
+  const { busy, error, submit } = useSubmit();
+  return (
+    <Card>
+      <Label>{josa(p.uploaderName, '이', '가')} 올린 사진</Label>
+      <Sub>{p.id}번 · {dateTime(p.uploadedAt)}{p.caption && `\n${p.caption}`}</Sub>
+      {uri === undefined
+        ? <Button kind="plain" grow={false} label="사진 보기" busy={busy} onPress={() => submit(async () => setUri(await adminApi.photo(p.id)))} />
+        : <Image source={{ uri }} accessibilityLabel={p.caption || '사진'} resizeMode="contain" style={{ width: '100%', aspectRatio: 1 }} />}
       <ErrorText>{error}</ErrorText>
     </Card>
   );

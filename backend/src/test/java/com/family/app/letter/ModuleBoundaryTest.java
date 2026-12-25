@@ -11,7 +11,7 @@ import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.Test;
 
-/** 편지는 결재 코드를 고치지 않고 더한 모듈이다. 소스에 적힌 패키지 이름으로 서로 모르는지 확인한다. */
+/** 편지와 사진은 결재 코드를 고치지 않고 더한 모듈이다. 소스에 적힌 패키지 이름으로 서로 모르는지 확인한다. */
 class ModuleBoundaryTest {
 
     static final Path ROOT = Path.of("src/main/java/com/family/app");
@@ -35,9 +35,14 @@ class ModuleBoundaryTest {
     }
 
     @Test
-    void 결정과_살림도_공통도_편지를_모른다() throws IOException {
+    void 사진도_공통만_가져다_쓴다() throws IOException {
+        assertThat(used("photo")).isSubsetOf("photo", "common", "member", "auth");
+    }
+
+    @Test
+    void 결정과_살림도_공통도_편지와_사진을_모른다() throws IOException {
         for (String module : new String[] {"request", "allowance", "spending", "common", "member", "auth"}) {
-            assertThat(used(module)).as(module).doesNotContain("letter");
+            assertThat(used(module)).as(module).doesNotContain("letter", "photo");
         }
     }
 }

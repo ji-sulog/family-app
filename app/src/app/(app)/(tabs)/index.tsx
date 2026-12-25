@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { api } from '../../../api';
 import { FamilyRow } from '../../../components/FamilyRow';
+import { PhotoThumb } from '../../../components/PhotoImage';
 import { RequestCard } from '../../../components/RequestCard';
 import { Button, Card, Empty, LoadState, Notice, Screen, Section, Sub, TextLink } from '../../../components/ui';
 import { josa, monthName, thisMonth, won } from '../../../format';
@@ -23,6 +24,7 @@ export default function Home() {
   const spending = useLoad(() => api.spending(month), { version: requests.approvedCount });
   const { data, family, mine, results, waiting } = requests;
   const { unread, reload: reloadUnread } = useUnreadLetters();
+  const photos = useLoad(() => api.photos());
 
   const alone = me.isParent && family?.length === 1;
   const notJoined = me.isParent ? family?.filter((m) => !m.joined) ?? [] : [];
@@ -36,7 +38,7 @@ export default function Home() {
 
   return (
     <Screen title={title} sub={`${me.familyName} · ${me.name}`}
-      onRefresh={async () => { await Promise.all([requests.reload(), spending.reload(), reloadUnread()]); }}
+      onRefresh={async () => { await Promise.all([requests.reload(), spending.reload(), reloadUnread(), photos.reload()]); }}
       top={family && <FamilyRow members={family} turns={turns} />}
       header={(
         <View style={styles.actions}>
@@ -110,6 +112,17 @@ export default function Home() {
           {me.isParent ? '요청이 올라오면 여기에 보여줄게요. 같이 정하고 싶은 일은 가족에게 물어보세요.' : '필요한 게 생기면 언제든 편하게 올려보세요.'}
         </Empty>
       )}
+
+      {photos.data && (
+        <Section title="우리 집 사진" action={photos.data.photos.length > 0 && <TextLink label="모두 보기" onPress={() => router.push('/photos')} />}>
+          {photos.data.photos.length > 0 && (
+            <View style={styles.photos}>
+              {photos.data.photos.slice(0, MAX_CARDS).map((p) => <PhotoThumb key={p.id} photo={p} style={styles.photo} />)}
+            </View>
+          )}
+          <Button kind="plain" icon="image-outline" label="사진 올리기" onPress={() => router.push('/new/photo')} />
+        </Section>
+      )}
     </Screen>
   );
 }
@@ -126,5 +139,7 @@ function Figure({ label, amount }: { label: string; amount: number }) {
 const styles = StyleSheet.create({
   actions: { flexDirection: 'row', gap: 10, marginTop: 14 },
   figures: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 32, rowGap: 12 },
+  photos: { flexDirection: 'row', gap: 8 },
+  photo: { width: '31.5%' },
   amount: { color: colors.ink, fontSize: 24, lineHeight: 32, fontWeight: '800', letterSpacing: -0.5 },
 });

@@ -237,10 +237,37 @@ class AdminTest extends IntegrationTest {
         assertThat(audits()).containsExactly("VIEW_FAMILY 1 null", "VIEW_FAMILY 2 null", "OPEN_LETTER 1 " + letter);
     }
 
+    @Test
+    void 사진은_열_때마다_기록이_남고_지울_수는_없다() throws Exception {
+        Cookie admin = admin();
+        long photo = photo();
+
+        assertThat(as(admin, HttpMethod.GET, "/api/admin/families/1?month=" + MONTH)).bodyJson()
+                .extractingPath("$.photos[0].caption").isEqualTo("바다에서");
+        assertThat(as(admin, HttpMethod.GET, "/api/admin/families/2?month=" + MONTH)).bodyJson().extractingPath("$.photos").asArray().isEmpty();
+        assertThat(as(admin, HttpMethod.GET, "/api/admin/photos/" + photo + "/image")).hasStatusOk()
+                .hasHeader("Content-Type", "image/jpeg").hasHeader("Cache-Control", "no-store");
+        assertThat(as(admin, HttpMethod.GET, "/api/admin/photos/999999/image")).hasStatus(404);
+        assertThat(audits()).containsExactly("VIEW_FAMILY 1 null", "VIEW_FAMILY 2 null", "OPEN_PHOTO 1 " + photo);
+
+        // 가족용 주소로는 관리자도 못 연다
+        assertThat(as(admin, HttpMethod.DELETE, "/api/photos/" + photo)).hasFailed();
+        assertThat(count("photo")).isEqualTo(1);
+    }
+
+    private long photo() throws Exception {
+        var file = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(40, 30, java.awt.image.BufferedImage.TYPE_INT_RGB), "jpeg", file);
+        assertThat(post(MOM, "/api/photos", "{\"idempotencyKey\":\"%s\",\"caption\":\"바다에서\",\"jpeg\":\"%s\"}"
+                .formatted(UUID.randomUUID(), java.util.Base64.getEncoder().encodeToString(file.toByteArray())))).hasStatusOk();
+        return jdbc.queryForObject("SELECT max(id) FROM photo", Long.class);
+    }
+
     /** 편지 번호와 구성원 번호는 겹칠 수 있다. */
     @Test
     void 편지를_연_기록에_번호가_같은_사람의_이름이_붙지_않는다() {
         jdbc.update("INSERT INTO admin_audit (action, family_id, target_id, at) VALUES ('OPEN_LETTER', 1, ?, now())", MINJUN);
+        jdbc.update("INSERT INTO admin_audit (action, family_id, target_id, at) VALUES ('OPEN_PHOTO', 1, ?, now())", MINJUN);
         assertThat(as(admin(), HttpMethod.GET, "/api/admin/audit")).bodyJson().extractingPath("$[0].targetName").isNull();
     }
 
@@ -326,8 +353,9 @@ class AdminTest extends IntegrationTest {
     }
 
     @Test
-    void 기록을_남기지_못하면_열어볼_수도_바꿀_수도_없다() {
+    void 기록을_남기지_못하면_열어볼_수도_바꿀_수도_없다() throws Exception {
         Cookie admin = admin();
+        long photo = photo();
         long child = registerChild("동생");
         assertThat(post(MOM, "/api/letters", "{\"idempotencyKey\":\"%s\",\"body\":\"둘만의 이야기\",\"recipientIds\":[%d]}"
                 .formatted(UUID.randomUUID(), MINJUN))).hasStatusOk();
@@ -336,6 +364,7 @@ class AdminTest extends IntegrationTest {
         try {
             for (Endpoint e : List.of(new Endpoint(HttpMethod.GET, "/api/admin/families/1?month=" + MONTH),
                     new Endpoint(HttpMethod.GET, "/api/admin/letters/" + letter),
+                    new Endpoint(HttpMethod.GET, "/api/admin/photos/" + photo + "/image"),
                     new Endpoint(HttpMethod.DELETE, "/api/admin/members/" + child),
                     new Endpoint(HttpMethod.POST, "/api/admin/members/" + child + "/invitation"),
                     new Endpoint(HttpMethod.POST, "/api/admin/members/" + child + "/logout"))) {
