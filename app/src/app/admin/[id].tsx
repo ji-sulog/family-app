@@ -1,0 +1,187 @@
+import { useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { type TextStyle } from 'react-native';
+import { adminApi, type FamilyDetail, useAdminLogins } from '../../admin';
+import { ApiError, type FamilyRequest, type Invitation, type Member, type Spending } from '../../api';
+import { TYPE } from '../../components/RequestCard';
+import { Text } from '../../components/Text';
+import { useToast } from '../../components/Toast';
+import { Button, Card, ErrorText, Field, IconButton, Label, LoadState, Row, Screen, Section, Sub } from '../../components/ui';
+import { addMonth, changeNote, dateTime, josa, monthName, thisMonth, won } from '../../format';
+import { useLoad, useSubmit } from '../../hooks';
+import { useShare, WEB_URL } from '../../share';
+import { colors } from '../../theme';
+
+const STATUS: Record<FamilyRequest['status'], string> = { PENDING: '대기', APPROVED: '승인', REJECTED: '거절' };
+
+export default function AdminFamily() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  // 달을 넘겨도 화면을 새로 만들지 않는다. 방금 만든 초대 링크는 다시 볼 수 없어서 사라지면 안 된다
+  const [month, setMonth] = useState({ value: thisMonth(), moves: 0 });
+  const { data, error, reload } = useLoad(() => adminApi.family(id, month.value),
+    { version: useAdminLogins() + month.moves, evenLocked: true });
+  const [edited, setEdited] = useState<{ members: Member[]; from: FamilyDetail }>();
+  const members = edited && edited.from === data ? edited.members : data?.members;
+
+  return (
+    <Screen title={data?.name ?? '가족'} sub={`${id}번 가족`} back="/admin" onRefresh={reload}>
+      <LoadState loaded={!!data} error={error} onRetry={reload} />
+      {data && members && (
+        <>
+          <Section title={`구성원 ${members.length}명`}>
+            {members.map((m) => <MemberCard key={m.id} member={m} onChange={(next) => setEdited({ members: next, from: data })} />)}
+          </Section>
+          <SpendingSection spending={data.spending}
+            onMonth={(step) => setMonth((now) => ({ value: addMonth(data.spending.month, step), moves: now.moves + 1 }))} />
+          <Section title={data.requests.length === 100 ? '최근 요청 100건' : `요청 ${data.requests.length}건`}>
+            {data.requests.map((r) => <RequestHistory key={r.id} request={r} />)}
+          </Section>
+        </>
+      )}
+    </Screen>
+  );
+}
+
+function MemberCard({ member: m, onChange }: { member: Member; onChange: (members: Member[]) => void }) {
+  const toast = useToast();
+  const share = useShare();
+  const { busy, error, submit } = useSubmit();
+  const [doing, setDoing] = useState<'rename' | 'remove' | 'link' | 'logout'>();
+  const [name, setName] = useState(m.name);
+  const [alive, setAlive] = useState<string>();
+  const [invitation, setInvitation] = useState<Invitation>();
+  const link = invitation && `${WEB_URL}/join#${invitation.token}`;
+
+  const start = (next: typeof doing) => {
+    setDoing(next);
+    setName(m.name);
+    setAlive(undefined);
+  };
+  const finish = (message: string) => {
+    setDoing(undefined);
+    toast(message);
+  };
+  const makeLink = () => submit(async () => {
+    try {
+      setInvitation(await adminApi.issueLink(m.id, !!alive));
+      setDoing(undefined);
+    } catch (e) {
+      if (!(e instanceof ApiError && e.status === 409)) throw e;
+      setAlive(e.message);
+    }
+  });
+
+  return (
+    <Card>
+      <Label>{m.name}</Label>
+      <Sub>
+        {m.id}번 · {m.role === 'PARENT' ? '부모' : `자녀 · ${m.visibility === 'FULL' ? '전체 공개' : '공동 지출만'}`}
+        {m.joinedAt ? ` · ${dateTime(m.joinedAt)}에 들어옴` : ' · 들어온 적 없음'}
+      </Sub>
+
+      {!doing && (
+        <Row>
+          <Button kind="plain" grow={false} label="이름 고치기" onPress={() => start('rename')} />
+          <Button kind="plain" grow={false} label="초대 링크 만들기" onPress={() => start('link')} />
+          {m.joined ? <Button kind="plain" grow={false} label="모든 기기 로그아웃" onPress={() => start('logout')} />
+            : <Button kind="plain" grow={false} label="등록 지우기" onPress={() => start('remove')} />}
+        </Row>
+      )}
+      {doing === 'rename' && (
+        <>
+          <Field label="새 이름" value={name} onChangeText={setName} maxLength={30} />
+          <Confirm label="이름 고치기" busy={busy} disabled={!name.trim()} onCancel={() => start(undefined)}
+            onPress={() => submit(async () => { onChange(await adminApi.rename(m.id, name)); finish('이름을 고쳤어요'); })} />
+        </>
+      )}
+      {doing === 'remove' && (
+        <>
+          <Sub>{m.name}의 등록을 지워요. 되돌릴 수 없어요.</Sub>
+          <Confirm label="지우기" busy={busy} onCancel={() => start(undefined)}
+            onPress={() => submit(async () => { onChange(await adminApi.remove(m.id)); toast('등록을 지웠어요'); })} />
+        </>
+      )}
+      {doing === 'link' && (
+        <>
+          <Sub>{alive ?? `새 링크를 만들면 지금 ${m.name}의 기기는 모두 로그아웃되고, 그 사람이 만들어 둔 초대 링크도 못 쓰게 돼요.`}</Sub>
+          <Confirm label={alive ? '그래도 새로 만들기' : '링크 만들기'} busy={busy} onCancel={() => start(undefined)} onPress={makeLink} />
+        </>
+      )}
+      {doing === 'logout' && (
+        <>
+          <Sub>{m.name}의 기기를 모두 로그아웃시켜요. 아이디와 비밀번호가 없는 사람은 새 초대 링크가 있어야 다시 들어올 수 있어요.</Sub>
+          <Confirm label="로그아웃시키기" busy={busy} onCancel={() => start(undefined)}
+            onPress={() => submit(async () => { await adminApi.endLogins(m.id); finish('모든 기기에서 로그아웃시켰어요'); })} />
+        </>
+      )}
+      {link && (
+        <>
+          <Text selectable style={{ color: colors.ink, fontSize: 14, lineHeight: 21, wordBreak: 'break-all' } as TextStyle}>{link}</Text>
+          <Button kind="plain" icon="paper-plane-outline" label="링크 보내기" grow={false}
+            onPress={() => share(link, '위의 링크를 길게 눌러 복사해주세요')} />
+          <Sub>{m.name}에게만 보내주세요. 한 번만 쓸 수 있고 {dateTime(invitation.expiresAt)}까지 돼요. 이 화면을 나가면 다시 볼 수 없어요.</Sub>
+        </>
+      )}
+      <ErrorText>{error}</ErrorText>
+    </Card>
+  );
+}
+
+function Confirm({ label, busy, disabled, onPress, onCancel }: {
+  label: string;
+  busy: boolean;
+  disabled?: boolean;
+  onPress: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <Row>
+      <Button kind="plain" label="그만두기" disabled={busy} onPress={onCancel} />
+      <Button label={label} busy={busy} disabled={disabled} onPress={onPress} />
+    </Row>
+  );
+}
+
+function SpendingSection({ spending: s, onMonth }: { spending: Spending; onMonth: (step: number) => void }) {
+  return (
+    <Section title={`${monthName(s.month)} 살림`} action={(
+      <Row>
+        <IconButton icon="chevron-back" label="이전 달" onPress={() => onMonth(-1)} />
+        <IconButton icon="chevron-forward" label="다음 달" onPress={() => onMonth(1)} />
+      </Row>
+    )}>
+      <Card>
+        <Label>합계 {won(s.total ?? 0)}</Label>
+        {s.allowances.map((a) => (
+          <Line key={a.childId} text={`${a.name} 용돈: 정기 ${won(a.regular)} · 승인된 요청 ${won(a.requested)}`}
+            note={changeNote(s.lastChanges.find((c) => c.childId === a.childId), a.regular)} />
+        ))}
+        {s.expenses.map((e) => (
+          <Line key={e.category} text={`${e.label}: ${e.amount === null ? '안 적음' : won(e.amount)}`}
+            note={changeNote(s.lastChanges.find((c) => c.category === e.category), e.amount)} />
+        ))}
+      </Card>
+    </Section>
+  );
+}
+
+const Line = ({ text, note }: { text: string; note?: string }) => <Sub>{text}{note && `\n${note}`}</Sub>;
+
+function RequestHistory({ request: r }: { request: FamilyRequest }) {
+  return (
+    <Card>
+      <Label>{STATUS[r.status]} · {TYPE[r.type].label} · {r.amount !== null ? won(r.amount) : r.title}</Label>
+      <Sub>
+        {r.id}번 · {josa(r.requesterName, '이', '가')} 올림 · {dateTime(r.createdAt)}
+        {r.previousRequestId !== null && ` · ${r.previousRequestId}번을 다시 올림`}
+        {r.neededBy && ` · ${dateTime(r.neededBy)}까지 필요`}
+      </Sub>
+      <Text style={{ color: colors.ink, fontSize: 15, lineHeight: 22 }}>{r.reason}</Text>
+      {r.approvers.map((a) => (
+        <Sub key={a.memberId}>
+          {a.name}: {a.decision ? `${STATUS[a.decision]} · ${dateTime(a.decidedAt!)}${a.comment ? ` · “${a.comment}”` : ''}` : '결정하지 않음'}
+        </Sub>
+      ))}
+    </Card>
+  );
+}

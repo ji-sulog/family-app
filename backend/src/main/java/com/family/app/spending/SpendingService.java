@@ -23,7 +23,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
-class SpendingService {
+public class SpendingService {
 
     private final FamilyExpenseRepository expenses;
     private final SpendingChangeRepository changes;
@@ -44,22 +44,38 @@ class SpendingService {
 
     @Transactional(readOnly = true)
     SpendingView view(Member me, YearMonth month) {
+        if (me.isParent()) {
+            return all(me.getFamilyId(), month);
+        }
         requireSupported(month);
         boolean seesAll = me.seesAllSpending();
         List<SpendingView.Expense> visible = expenses(me.getFamilyId(), month,
                 seesAll ? Arrays.asList(ExpenseCategory.values()) : ExpenseCategory.shared());
         // 형제끼리는 서로의 용돈을 보지 못한다
-        List<SpendingView.Allowance> visibleAllowances = allowances(me.isParent() ? children(me) : List.of(me), month);
+        List<SpendingView.Allowance> visibleAllowances = allowances(List.of(me), month);
         Long total = seesAll ? total(visible, visibleAllowances) : null;
-        return new SpendingView(month, me.getVisibility(), visible, visibleAllowances, total,
-                me.isParent() ? changes.findLast(me.getFamilyId(), month.toString()) : List.of());
+        return new SpendingView(month, me.getVisibility(), visible, visibleAllowances, total, List.of());
+    }
+
+    /** 부모가 보는 것과 같은 한 집의 살림. 누가 보는지는 부르는 쪽이 확인한다. */
+    @Transactional(readOnly = true)
+    public SpendingView everything(Long familyId, YearMonth month) {
+        return all(familyId, month);
+    }
+
+    private SpendingView all(Long familyId, YearMonth month) {
+        requireSupported(month);
+        List<SpendingView.Expense> expenses = expenses(familyId, month, Arrays.asList(ExpenseCategory.values()));
+        List<SpendingView.Allowance> allowances = allowances(children(familyId), month);
+        return new SpendingView(month, null, expenses, allowances, total(expenses, allowances),
+                changes.findLast(familyId, month.toString()));
     }
 
     @Transactional
     void update(Member me, YearMonth month, SpendingUpdate update) {
         requireSupported(month);
         me.requireParent("살림은 부모만 적을 수 있어요.");
-        List<Member> children = children(me);
+        List<Member> children = children(me.getFamilyId());
         if (!children.stream().map(Member::getId).collect(Collectors.toSet()).containsAll(update.regularAllowances().keySet())) {
             throw new DomainException(Kind.INVALID, "우리 집 자녀에게만 용돈을 적을 수 있어요.");
         }
@@ -126,8 +142,8 @@ class SpendingService {
                 + allowances.stream().mapToLong(SpendingView.Allowance::sum).sum();
     }
 
-    private List<Member> children(Member parent) {
-        return members.findByFamilyIdAndRoleOrderById(parent.getFamilyId(), Role.CHILD);
+    private List<Member> children(Long familyId) {
+        return members.findByFamilyIdAndRoleOrderById(familyId, Role.CHILD);
     }
 
     private static void requireSupported(YearMonth month) {

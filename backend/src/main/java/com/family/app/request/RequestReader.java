@@ -15,7 +15,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Component
 @Transactional(readOnly = true)
-class RequestReader {
+public class RequestReader {
+
+    /** shortcut: 최근 100건만 보여준다. 이력이 더 쌓이면 페이지를 나눈다. */
+    private static final Limit LATEST = Limit.of(100);
 
     private final FamilyRequestRepository requests;
     private final Clock clock;
@@ -25,10 +28,14 @@ class RequestReader {
         this.clock = clock;
     }
 
-    /** shortcut: 최근 100건만 보여준다. 이력이 더 쌓이면 페이지를 나눈다. */
     List<RequestView> list(Member me) {
-        return requests.findVisible(me.getFamilyId(), me.getId(), me.isParent(), Limit.of(100)).stream()
+        return requests.findVisible(me.getFamilyId(), me.getId(), me.isParent(), LATEST).stream()
                 .map(r -> RequestView.of(r, me)).toList();
+    }
+
+    /** 한 집의 요청과 결정 이력. 누가 보는지는 부르는 쪽이 확인한다. */
+    public List<RequestView> everything(Long familyId) {
+        return requests.findVisible(familyId, null, true, LATEST).stream().map(r -> RequestView.of(r, false)).toList();
     }
 
     RequestView get(Member me, Long id) {
