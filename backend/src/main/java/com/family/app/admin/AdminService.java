@@ -5,9 +5,11 @@ import java.time.Instant;
 import java.time.YearMonth;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 import com.family.app.admin.AdminAuditRepository.AuditView;
+import com.family.app.admin.AdminFamilyRepository.Login;
 import com.family.app.auth.InvitationService;
 import com.family.app.auth.InvitationService.InvitationView;
 import com.family.app.common.DomainException;
@@ -35,11 +37,13 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 class AdminService {
 
-    record FamilySummary(Long id, String name, List<String> memberNames) {
+    /** 이름과 구성원이 같은 집이 많아서 로그인 아이디로 구분한다. */
+    record FamilySummary(Long id, String name, List<String> memberNames, List<String> loginIds) {
     }
 
-    record FamilyView(Long id, String name, List<MemberView> members, List<RequestView> requests, SpendingView spending,
-            List<Envelope> letters) {
+    /** @param loginIds 구성원 번호별 로그인 아이디. 없는 사람은 로그아웃하면 새 링크가 있어야 돌아온다. */
+    record FamilyView(Long id, String name, List<MemberView> members, Map<Long, String> loginIds, List<RequestView> requests,
+            SpendingView spending, List<Envelope> letters) {
     }
 
     /** 편지의 겉봉. 내용은 openLetter로 한 통씩 열고, 열 때마다 기록이 남는다. */
@@ -87,10 +91,15 @@ class AdminService {
     /** shortcut: 50집까지만 보여준다. 이름으로 좁힐 수 없을 만큼 늘면 페이지를 나눈다. */
     @Transactional(readOnly = true)
     List<FamilySummary> search(String word) {
-        List<Family> found = search.search(word.strip(), Limit.of(50));
-        var names = members.findByFamilyIdInOrderById(found.stream().map(Family::getId).toList()).stream()
+        // PostgreSQL은 NUL 문자를 받지 않는다
+        List<Family> found = search.search(word.replace("\0", "").strip(), Limit.of(50));
+        List<Long> ids = found.stream().map(Family::getId).toList();
+        var names = members.findByFamilyIdInOrderById(ids).stream()
                 .collect(Collectors.groupingBy(Member::getFamilyId, Collectors.mapping(Member::getName, Collectors.toList())));
-        return found.stream().map(f -> new FamilySummary(f.getId(), f.getName(), names.getOrDefault(f.getId(), List.of()))).toList();
+        var logins = search.findLogins(ids).stream()
+                .collect(Collectors.groupingBy(Login::getFamilyId, Collectors.mapping(Login::getLoginId, Collectors.toList())));
+        return found.stream().map(f -> new FamilySummary(f.getId(), f.getName(), names.getOrDefault(f.getId(), List.of()),
+                logins.getOrDefault(f.getId(), List.of()))).toList();
     }
 
     /** shortcut: 편지는 최근 100통까지만 보여준다. 더 오래된 것을 찾을 일이 생기면 페이지를 나눈다. */
@@ -100,6 +109,7 @@ class AdminService {
                 .orElseThrow(() -> new DomainException(Kind.NOT_FOUND, "가족을 찾을 수 없어요."));
         record(AdminAction.VIEW_FAMILY, familyId, null);
         return new FamilyView(familyId, family.getName(), memberService.everyone(familyId),
+                search.findLogins(List.of(familyId)).stream().collect(Collectors.toMap(Login::getMemberId, Login::getLoginId)),
                 requestReader.everything(familyId), spendingService.everything(familyId, month),
                 letters.findByFamily(familyId, Limit.of(100)).stream().map(Envelope::of).toList());
     }

@@ -39,6 +39,9 @@ class AuthTest extends IntegrationTest {
         }
         // 예전 임시 헤더는 더 이상 통하지 않는다
         assertThat(mvc.get().uri("/api/me").header("X-Member-Id", MOM)).hasStatus(401);
+        // 거절할 때마다 180일짜리 빈 세션이 쌓이면 누구나 DB를 채울 수 있다
+        assertThat(mvc.get().uri("/api/admin/families")).hasStatus(401);
+        assertThat(count("spring_session")).isZero();
     }
 
     @Test
@@ -72,6 +75,18 @@ class AuthTest extends IntegrationTest {
 
         assertThat(open(token)).hasStatus(400);
         assertThat(join(token)).hasStatus(400);
+    }
+
+    /** 부모가 자녀의 새 링크를 직접 열면 그 자녀가 되어 편지도 읽는다. 막을 수는 없어서 본인이 알 수 있게 한다. */
+    @Test
+    void 링크를_열면_그_자리에_마지막으로_들어온_때를_알려준다() {
+        Cookie mom = createFamily("mom_new");
+        long child = registerChild(mom);
+        String first = invite(mom, child);
+        assertThat(open(first)).bodyJson().extractingPath("$.lastJoinedAt").isNull();
+        join(first);
+
+        assertThat(open(invite(mom, child))).bodyJson().extractingPath("$.lastJoinedAt").isEqualTo(joinedAt(mom, child));
     }
 
     @Test

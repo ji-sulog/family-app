@@ -12,7 +12,7 @@ public record LetterSend(
         @NotNull(message = "멱등성 키가 필요해요.") UUID idempotencyKey,
         @NotBlank(message = "편지를 적어주세요.")
         @Size(max = 2000, message = "편지는 2,000자까지 적을 수 있어요.") String body,
-        @Size(max = 20, message = "받는 사람이 너무 많아요.") Set<@NotNull Long> recipientIds,
+        @Size(max = 20, message = "받는 사람이 너무 많아요.") Set<@NotNull(message = "받는 사람을 골라주세요.") Long> recipientIds,
         Long replyToId) {
 
     public LetterSend {

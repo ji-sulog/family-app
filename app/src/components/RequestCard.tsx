@@ -43,17 +43,18 @@ export function RequestCard({ request: r }: { request: FamilyRequest }) {
         onPress={() => router.push(`/request/${r.id}`)}
         style={({ pressed }) => [styles.body, pressed && { opacity: 0.6 }]}>
         <View style={styles.icon}><Ionicons name={TYPE[r.type].icon} size={22} color={colors.ink} /></View>
-        <View style={{ flex: 1, gap: 2 }}>
-          <Text style={styles.meta}>{r.requesterName} · {TYPE[r.type].label} · {ago(r.createdAt)}</Text>
+        <View style={styles.content}>
+          <View style={styles.top}>
+            <Text style={[styles.meta, { flex: 1 }]}>{r.requesterName} · {TYPE[r.type].label} · {ago(r.createdAt)}</Text>
+            {r.status === 'PENDING' && <Text style={styles.waiting}>{isMyTurn(r) ? '내 차례' : '기다리는 중'}</Text>}
+          </View>
           <Text style={styles.title}>{r.amount != null ? won(r.amount) : r.title}</Text>
           <Text style={styles.reason} numberOfLines={2}>{r.reason}</Text>
           {r.status === 'PENDING' && <RetryNote request={r} />}
           {r.neededBy && r.status === 'PENDING' && <Text style={styles.due}>{dateTime(r.neededBy)}까지 필요해요</Text>}
           {r.type === 'AGENDA' && r.status === 'PENDING' && <Sub>{r.approvers.length}명 중 {done}명 승인</Sub>}
         </View>
-        {r.status === 'PENDING'
-          ? <Text style={styles.waiting}>{isMyTurn(r) ? '내 차례' : '기다리는 중'}</Text>
-          : <Stamp decision={r.status} size={46} />}
+        {r.status !== 'PENDING' && <View style={styles.stamp}><Stamp decision={r.status} size={46} /></View>}
       </Pressable>
       {isMyTurn(r) && (
         <View style={styles.actions}>
@@ -67,8 +68,12 @@ export function RequestCard({ request: r }: { request: FamilyRequest }) {
 
 const styles = StyleSheet.create({
   card: { backgroundColor: colors.card, borderRadius: 24, borderWidth: 1, borderColor: colors.line, padding: 16, gap: 14 },
-  body: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
+  // 크게 확대한 화면에서는 금액이 숫자 중간에서 끊기지 않게 도장이 아랫줄로 내려간다
+  body: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, alignItems: 'flex-start' },
+  content: { flex: 1, minWidth: 110, gap: 2 },
+  stamp: { marginLeft: 'auto' },
   icon: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.sand, alignItems: 'center', justifyContent: 'center' },
+  top: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
   meta: { color: colors.sub, fontSize: 13, lineHeight: 18 },
   title: { color: colors.ink, fontSize: 19, lineHeight: 26, fontWeight: '800', letterSpacing: -0.3 },
   reason: { color: colors.ink, fontSize: 15, lineHeight: 22 },

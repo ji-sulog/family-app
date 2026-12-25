@@ -65,7 +65,7 @@ function Envelope({ letter: l, box }: { letter: LetterEnvelope; box: LetterBox }
   const isNew = received && !read;
   const what = l.replyToId ? '답장' : '편지';
   const title = received ? `${l.senderName}의 ${what}` : `${l.recipients.map((r) => r.name).join(', ')}에게 보낸 ${what}`;
-  const detail = !received ? l.recipients.map((r) => `${josa(r.name, '은', '는')} ${r.readAt ? '읽었어요' : '아직이에요'}`).join(', ')
+  const detail = !received ? l.recipients.map((r) => `${josa(r.name, '은', '는')} ${r.readAt ? '읽었어요' : '아직 안 읽었어요'}`).join(', ')
     : others.length > 0 ? `${others.map((r) => r.name).join(', ')}도 함께 받았어요` : undefined;
 
   return (

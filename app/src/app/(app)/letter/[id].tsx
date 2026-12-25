@@ -39,7 +39,7 @@ export default function LetterScreen() {
             <View key={r.memberId} style={styles.person}>
               <Avatar id={r.memberId} name={r.name} joined size={36} />
               <View style={{ flex: 1 }}>
-                <Sub>{josa(r.name, '은', '는')} {r.readAt ? `${dateTime(r.readAt)}에 읽었어요` : '아직이에요'}</Sub>
+                <Sub>{josa(r.name, '은', '는')} {r.readAt ? `${dateTime(r.readAt)}에 읽었어요` : '아직 안 읽었어요'}</Sub>
               </View>
             </View>
           ))}

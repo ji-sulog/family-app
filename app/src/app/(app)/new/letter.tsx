@@ -58,7 +58,7 @@ function Form({ original }: { original?: Letter }) {
   return (
     <Screen title={original ? `${original.senderName}에게 답장 쓰기` : '편지 쓰기'} back="/letters"
       footer={<Button label={original ? '답장 보내기' : '편지 보내기'} onPress={send} busy={busy} disabled={!!missing} />}
-      note={missing || '보낸 편지는 고치거나 거둬들일 수 없어요.'} error={error}
+      note={missing || (body.length >= MAX && `${MAX.toLocaleString('ko-KR')}자를 다 썼어요. 더 적은 글은 들어가지 않아요.`) || '보낸 편지는 고치거나 거둬들일 수 없어요.'} error={error}
     >
       {!original && (
         <View style={{ gap: 10 }}>
@@ -72,6 +72,7 @@ function Form({ original }: { original?: Letter }) {
               <Chip role="button" label="모두 고르기" onPress={() => setRecipientIds(joined.map((m) => m.id))} />
             )}
           </Row>
+          <Sub>고르지 않은 가족의 편지함에는 보이지 않아요.</Sub>
           {recipientIds.length > 1 && <Sub>받은 사람들은 누가 함께 받았는지 알 수 있어요.</Sub>}
           {notJoined.length > 0 && <Sub>들어오면 고를 수 있어요: {notJoined.map((m) => m.name).join(', ')}</Sub>}
         </View>

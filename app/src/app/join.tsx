@@ -4,7 +4,7 @@ import { ActivityIndicator } from 'react-native';
 import { api } from '../api';
 import { PinField, validPin } from '../components/PinField';
 import { Button, ErrorText, Screen, Sub } from '../components/ui';
-import { asPerson } from '../format';
+import { asPerson, dateTime } from '../format';
 import { useLoad, useSubmit } from '../hooks';
 import { useSession } from '../session';
 import { colors } from '../theme';
@@ -54,10 +54,13 @@ function Invited({ token }: { token: string }) {
     );
   }
   return (
-    <Screen title={`${invited.name},\n기다리고 있었어요`} mood="hello" sub={`${invited.familyName}에서 보낸 초대예요.`}
+    <Screen title={`${invited.name},\n기다리고 있었어요`} mood="hello" sub={`${invited.familyName}의 초대 링크예요.`}
       footer={<Button label={`${asPerson(invited.name)} 시작하기`} onPress={start} busy={busy} disabled={!validPin(pin)} />}
       note={validPin(pin) ? undefined : '숫자 4자리를 정하면 시작할 수 있어요.'} error={error}>
       <PinField isNew value={pin} onChange={setPin} onSubmitEditing={() => { if (validPin(pin)) void start(); }} />
+      {invited.lastJoinedAt && (
+        <Sub>마지막으로 들어온 때는 {dateTime(invited.lastJoinedAt)}이에요. 내가 들어온 게 아니라면 가족에게 물어봐주세요.</Sub>
+      )}
       {signedIn && (
         <Sub>지금 이 기기는 {me ? `${me.name}의 것으로 열려 있어요` : '다른 가족이 쓰고 있어요'}. 시작하면 {asPerson(invited.name)} 바뀌어요.</Sub>
       )}

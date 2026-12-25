@@ -31,6 +31,8 @@ class SecurityConfig {
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .logout(AbstractHttpConfigurer::disable)
+                // 끄지 않으면 거절한 GET마다 돌아갈 주소를 기억하려고 세션을 한 줄씩 저장한다
+                .requestCache(AbstractHttpConfigurer::disable)
                 .securityContext(c -> c.securityContextRepository(contexts))
                 .authorizeHttpRequests(a -> a
                         .requestMatchers("/api/auth/**", "/api/local/**", "/error").permitAll()
