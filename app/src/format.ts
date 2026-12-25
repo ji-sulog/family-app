@@ -51,6 +51,9 @@ export function stampDate(iso: string) {
   return `${d.getMonth() + 1}.${pad(d.getDate())}`;
 }
 
+// shortcut: 공동 지출이 아닌 항목 이름을 화면에도 적어둔다. ExpenseCategory의 항목이 바뀌면 함께 고친다
+export const MORE_WHEN_FULL = '생활비, 교육비, 주거·통신, 기타와 가족 지출 합계';
+
 /** 이름 뒤에 붙는 조사. 받침이 있으면 앞의 것, 없으면 뒤의 것. 예: josa('민준', '이', '가') */
 export function josa(name: string, withFinal: string, withoutFinal: string) {
   const code = name.charCodeAt(name.length - 1) - 0xac00;

@@ -13,7 +13,7 @@ import { Text } from './Text';
 export const TYPE: Record<FamilyRequest['type'], { icon: IconName; label: string }> = {
   ALLOWANCE: { icon: 'wallet-outline', label: '용돈' },
   VISIBILITY: { icon: 'eye-outline', label: '공개 범위' },
-  AGENDA: { icon: 'chatbubbles-outline', label: '의제' },
+  AGENDA: { icon: 'chatbubbles-outline', label: '물어보기' },
 };
 
 /** 다시 올린 요청이면 지난번에 누가 왜 반려했는지 알려준다. 지난 요청을 볼 수 없는 사람에게는 이유가 보이지 않는다. */
@@ -25,7 +25,7 @@ export function RetryNote({ request: r }: { request: FamilyRequest }) {
   return (
     <Text style={styles.retry} numberOfLines={3}>
       <Text style={styles.strong}>다시 올린 요청</Text>
-      {previous && rejection && ` · ${josa(rejection.name, '이', '가')}${previous.amount != null ? ` ${won(previous.amount)}` : ''} 반려: ${rejection.comment}`}
+      {previous && rejection && ` · ${josa(rejection.name, '이', '가')}${previous.amount != null ? ` ${won(previous.amount)}` : ''} 거절: ${rejection.comment}`}
     </Text>
   );
 }
@@ -57,7 +57,7 @@ export function RequestCard({ request: r }: { request: FamilyRequest }) {
       </Pressable>
       {isMyTurn(r) && (
         <View style={styles.actions}>
-          <Button kind="plain" label="반려" onPress={() => decide(r, 'REJECTED')} />
+          <Button kind="plain" label="거절" onPress={() => decide(r, 'REJECTED')} />
           <Button label="승인" onPress={() => decide(r, 'APPROVED')} />
         </View>
       )}

@@ -11,7 +11,7 @@ type Requests = {
   setFamily: (family: Member[]) => void;
   error?: string;
   reload: () => Promise<void>;
-  /** 내가 결정할 차례인 요청. 오래된 것부터라서, 새 요청이 와도 누르려던 버튼이 밀리지 않는다. */
+  /** 내가 결정할 차례인 요청. 급한 것부터 보여주되, 보고 있는 동안 온 것은 맨 뒤에 붙여 누르려던 버튼이 밀리지 않게 한다. */
   mine: FamilyRequest[];
   /** 끝났는데 아직 열어보지 않은 내 요청 */
   results: FamilyRequest[];
@@ -25,6 +25,10 @@ type Requests = {
 };
 
 const POLL_MS = 15_000;
+const due = (r: FamilyRequest) => (r.neededBy ? Date.parse(r.neededBy) : Number.MAX_SAFE_INTEGER);
+/** 기한이 가까운 것부터. 기한이 없으면 그 뒤에 오래된 것부터 */
+const byUrgency = (a: FamilyRequest, b: FamilyRequest) => due(a) - due(b) || a.id - b.id;
+
 const RequestsContext = createContext<Requests | null>(null);
 
 /** 홈, 요청함, 탭의 숫자, 상세가 같은 목록을 본다. shortcut: 푸시 알림이 없어 15초마다 확인한다. 푸시를 붙이면 없앤다. */
@@ -32,6 +36,7 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
   const me = useMe();
   const toast = useToast();
   const [data, setData] = useState<FamilyRequest[]>();
+  const [mine, setMine] = useState<FamilyRequest[]>([]);
   const [family, setFamilyState] = useState<Member[]>();
   const locked = useSession().status === 'locked';
   const [error, setError] = useState<string>();
@@ -61,12 +66,12 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
       if (!old && isMyTurn(r)) toast(`${josa(r.requesterName, '이', '가')} 새 요청을 올렸어요`, 'hello');
       if (old?.status === 'PENDING' && r.status !== 'PENDING' && r.requesterId === me.id) {
         if (r.status === 'APPROVED') toast(`${r.title}, 승인됐어요!`, 'yay');
-        else toast(`${r.title}, 이번엔 반려됐어요`, 'oops');
+        else toast(`${r.title}, 이번엔 거절됐어요`, 'oops');
       }
     }
   }, [isMyTurn, me.id, toast]);
 
-  const reload = useCallback(async () => {
+  const load = useCallback(async (watching: boolean) => {
     const call = ++latest.current;
     try {
       const [next, nextFamily] = await Promise.all([api.requests(), api.members()]);
@@ -77,18 +82,27 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
       }
       known.current = { requests: next, family: nextFamily };
       setData(next);
+      setMine((old) => {
+        const place = (r: FamilyRequest) => {
+          const i = old.findIndex((o) => o.id === r.id);
+          return i < 0 ? old.length : i;
+        };
+        const sorted = next.filter(isMyTurn).sort(byUrgency);
+        return watching ? sorted.sort((a, b) => place(a) - place(b)) : sorted;
+      });
       setFamilyState(nextFamily);
       setError(undefined);
     } catch (e) {
       if (call === latest.current) setError((e as Error).message);
     }
-  }, [announce, announceJoined]);
+  }, [announce, announceJoined, isMyTurn]);
+  const reload = useCallback(() => load(false), [load]);
 
   useEffect(() => {
     if (locked) return;
     void reload();
     const timer = setInterval(() => {
-      if (AppState.currentState === 'active') void reload();
+      if (AppState.currentState === 'active') void load(true);
     }, POLL_MS);
     const appState = AppState.addEventListener('change', (state) => {
       if (state === 'active') void reload();
@@ -98,7 +112,7 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
       clearInterval(timer);
       appState.remove();
     };
-  }, [reload, locked]);
+  }, [load, reload, locked]);
 
   const value = useMemo(() => ({
     data,
@@ -107,13 +121,13 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
     error,
     reload,
     isMyTurn,
-    mine: data?.filter(isMyTurn).reverse() ?? [],
+    mine,
     results: data?.filter((r) => r.newResult) ?? [],
     waiting: data?.filter((r) => r.requesterId === me.id && r.status === 'PENDING') ?? [],
     approvedCount: data?.filter((r) => r.status === 'APPROVED').length ?? 0,
     canRetry: (r: FamilyRequest) =>
       r.requesterId === me.id && r.status === 'REJECTED' && !data?.some((next) => next.previousRequestId === r.id),
-  }), [data, family, setFamily, error, reload, isMyTurn, me.id]);
+  }), [data, mine, family, setFamily, error, reload, isMyTurn, me.id]);
 
   return <RequestsContext.Provider value={value}>{children}</RequestsContext.Provider>;
 }
