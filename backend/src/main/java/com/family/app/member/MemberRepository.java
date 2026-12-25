@@ -16,6 +16,8 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
 
     List<Member> findByFamilyIdOrderById(Long familyId);
 
+    List<Member> findByFamilyIdInOrderById(Collection<Long> familyIds);
+
     List<Member> findByFamilyIdAndRoleOrderById(Long familyId, Role role);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -27,6 +29,8 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
     List<Member> findAllByIdForUpdate(Collection<Long> ids);
 
     boolean existsByFamilyIdAndName(Long familyId, String name);
+
+    boolean existsByFamilyIdAndNameAndIdNot(Long familyId, String name, Long id);
 
     /** 아이디와 비밀번호가 있는지. 없으면 로그아웃한 뒤 혼자서는 다시 들어올 수 없다. */
     @Query(nativeQuery = true, value = "SELECT EXISTS (SELECT 1 FROM account WHERE member_id = :id)")

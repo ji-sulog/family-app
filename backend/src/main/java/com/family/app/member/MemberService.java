@@ -13,10 +13,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
-class MemberService {
+public class MemberService {
 
     /** 들어온 때와 자녀의 공개 범위는 부모에게만 알려준다. 그 밖에는 null이다. */
-    record MemberView(Long id, String name, Role role, boolean joined, Instant joinedAt,
+    public record MemberView(Long id, String name, Role role, boolean joined, Instant joinedAt,
             Visibility visibility, Visibility recommendedVisibility) {
     }
 
@@ -35,13 +35,22 @@ class MemberService {
 
     @Transactional(readOnly = true)
     List<MemberView> family(Member me) {
+        List<MemberView> all = views(me.getFamilyId());
+        return me.isParent() ? all : all.stream()
+                .map(m -> new MemberView(m.id(), m.name(), m.role(), m.joined(), null, null, null)).toList();
+    }
+
+    /** 부모가 보는 것과 같은 한 집의 구성원. 누가 보는지는 부르는 쪽이 확인한다. */
+    @Transactional(readOnly = true)
+    public List<MemberView> everyone(Long familyId) {
+        return views(familyId);
+    }
+
+    private List<MemberView> views(Long familyId) {
         int year = LocalDate.now(clock).getYear();
-        return members.findByFamilyIdOrderById(me.getFamilyId()).stream()
-                .map(m -> me.isParent() && !m.isParent()
-                        ? new MemberView(m.getId(), m.getName(), m.getRole(), m.hasJoined(), m.getJoinedAt(), m.getVisibility(),
-                                Visibility.recommendedFor(m.getBirthDate(), year))
-                        : new MemberView(m.getId(), m.getName(), m.getRole(), m.hasJoined(),
-                                me.isParent() ? m.getJoinedAt() : null, null, null))
+        return members.findByFamilyIdOrderById(familyId).stream()
+                .map(m -> new MemberView(m.getId(), m.getName(), m.getRole(), m.hasJoined(), m.getJoinedAt(), m.getVisibility(),
+                        m.isParent() ? null : Visibility.recommendedFor(m.getBirthDate(), year)))
                 .toList();
     }
 
@@ -57,7 +66,7 @@ class MemberService {
         me.requireParent("가족은 부모만 등록할 수 있어요.");
         // shortcut: 동시에 등록하면 같은 이름이 둘 생길 수 있다. 헷갈릴 뿐 틀린 데이터는 아니라 유니크 제약은 두지 않는다
         if (members.existsByFamilyIdAndName(me.getFamilyId(), cmd.name().strip())) {
-            throw new DomainException(Kind.CONFLICT, "같은 이름이 이미 있어요. 구분할 수 있는 이름으로 적어주세요.");
+            throw sameName();
         }
         if (cmd.role() == Role.PARENT) {
             members.save(Member.parent(me.getFamilyId(), cmd.name().strip()));
@@ -72,13 +81,35 @@ class MemberService {
                 Visibility.recommendedFor(birthDate, today.getYear())));
     }
 
-    /** 잘못 등록한 사람을 지운다. 가입했거나 기록이 있으면 지울 수 없다. */
+    /** member는 부르는 쪽이 이미 잠가둔 사람이다. */
+    @Transactional
+    public void rename(Member member, String name) {
+        if (members.existsByFamilyIdAndNameAndIdNot(member.getFamilyId(), name.strip(), member.getId())) {
+            throw sameName();
+        }
+        member.rename(name.strip());
+    }
+
+    private static DomainException sameName() {
+        return new DomainException(Kind.CONFLICT, "같은 이름이 이미 있어요. 구분할 수 있는 이름으로 적어주세요.");
+    }
+
     @Transactional
     void remove(Member me, Long memberId) {
         me.requireParent("가족은 부모만 지울 수 있어요.");
         // 지우는 사이에 초대 링크로 들어올 수 있으므로 먼저 잠그고 본다
-        Member member = members.findByIdForUpdate(memberId).filter(m -> m.isSameFamily(me))
-                .orElseThrow(() -> new DomainException(Kind.NOT_FOUND, "우리 가족을 찾을 수 없어요."));
+        delete(members.findByIdForUpdate(memberId).filter(m -> m.isSameFamily(me))
+                .orElseThrow(() -> new DomainException(Kind.NOT_FOUND, "우리 가족을 찾을 수 없어요.")));
+    }
+
+    /** member는 부르는 쪽이 이미 잠가둔 사람이다. */
+    @Transactional
+    public void remove(Member member) {
+        delete(member);
+    }
+
+    /** 잘못 등록한 사람만 지운다. 가입했거나 기록이 있으면 지울 수 없다. */
+    private void delete(Member member) {
         if (member.hasJoined()) {
             throw new DomainException(Kind.CONFLICT, "이미 가입한 가족은 지울 수 없어요.");
         }

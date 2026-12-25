@@ -49,6 +49,24 @@ cd app
 npx tsc --noEmit
 ```
 
+## 관리자 모드 켜기
+
+서비스 운영자 한 명이 웹의 `/admin`에서 쓴다. 가입 화면은 없고, 아이디와 비밀번호 해시를 환경 변수로 넣지 않으면 꺼져 있다. 비밀번호와 해시는 저장소에 적지 않는다.
+
+```powershell
+# 1. 해시 만들기. 비밀번호를 물어보고(16자 이상) 해시 한 줄을 보여준다
+cd backend
+.\gradlew.bat bootJar
+java "-Dloader.main=com.family.app.admin.AdminPasswordHash" -cp build\libs\backend-0.0.1-SNAPSHOT.jar org.springframework.boot.loader.launch.PropertiesLauncher
+
+# 2. 환경 변수를 넣고 백엔드를 켠다. 해시에는 $가 있어서 작은따옴표로 감싼다
+$env:APP_ADMIN_LOGIN_ID = '아이디'
+$env:APP_ADMIN_PASSWORD_HASH = '1번에서 나온 해시'
+.\gradlew.bat bootRun --args=--spring.profiles.active=local
+```
+
+세션 쿠키가 하나라서, 관리자로 로그인하면 그 브라우저의 가족 로그인은 끊긴다. 시크릿 창에서 여는 것이 편하다.
+
 ## 폰에서 켜기
 
 안드로이드 에뮬레이터의 Expo Go에서는 확인했고, 실제 폰과 아이폰에서는 아직 확인하지 않았다. 폰과 컴퓨터가 같은 와이파이에 있어야 한다.

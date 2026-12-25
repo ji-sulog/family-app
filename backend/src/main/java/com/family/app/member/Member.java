@@ -55,6 +55,10 @@ public class Member {
         return new Member(null, familyId, Role.CHILD, name, birthDate, visibility);
     }
 
+    public void rename(String name) {
+        this.name = name;
+    }
+
     public void join(Instant now) {
         this.joinedAt = now;
     }

@@ -14,7 +14,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 @Component
-class LoginSession {
+public class LoginSession {
 
     private final SecurityContextRepository contexts;
     private final PinLock pinLock;
@@ -24,17 +24,21 @@ class LoginSession {
         this.pinLock = pinLock;
     }
 
-    /** 로그인 전의 세션은 버리고 새로 시작한다(세션 고정 공격 방지). */
     void start(LoginMember login, HttpServletRequest request, HttpServletResponse response) {
+        begin(login, request, response);
+        pinLock.open(request.getSession());
+    }
+
+    /** 로그인 전의 세션은 버리고 새로 시작한다(세션 고정 공격 방지). */
+    public void begin(Object login, HttpServletRequest request, HttpServletResponse response) {
         end(request);
         SecurityContext context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(login, null, List.of()));
         SecurityContextHolder.setContext(context);
         contexts.saveContext(context, request, response);
-        pinLock.open(request.getSession());
     }
 
-    void end(HttpServletRequest request) {
+    public void end(HttpServletRequest request) {
         if (request.getSession(false) != null) {
             request.getSession(false).invalidate();
         }

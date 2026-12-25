@@ -18,9 +18,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
-class InvitationService {
+public class InvitationService {
 
-    record InvitationView(String token, Instant expiresAt) {
+    public record InvitationView(String token, Instant expiresAt) {
     }
 
     private static final Duration VALID = Duration.ofDays(3);
@@ -58,22 +58,40 @@ class InvitationService {
         if (memberId.equals(me.getId())) {
             throw new DomainException(Kind.INVALID, "내 링크는 다른 부모만 만들 수 있어요.");
         }
+        return create(memberId, me.getId(), replace);
+    }
+
+    /** 가족이 아닌 운영자가 만든다. 만든 사람은 비워둔다. member는 부르는 쪽이 이미 잠가둔 사람이다. */
+    @Transactional
+    public InvitationView issue(Member member, boolean replace) {
+        return create(member.getId(), null, replace);
+    }
+
+    /** 모든 기기에서 로그아웃시킨다. 그 사람이 만들어 둔 링크도 버린다. */
+    @Transactional
+    public void endLogins(Long memberId) {
+        invitations.deleteIssuedBy(memberId);
+        members.endLogins(memberId);
+    }
+
+    private InvitationView create(Long memberId, Long issuedBy, boolean replace) {
         if (!replace) {
             // 사람을 잠근 뒤에 보므로, 두 부모가 동시에 만들어도 뒤에 온 쪽은 앞의 링크를 알게 된다
             invitations.findById(memberId).filter(i -> !i.isExpired(clock.instant())).ifPresent(this::refuse);
         }
         String token = InvitationToken.create();
         Instant expiresAt = clock.instant().plus(VALID);
-        invitations.issue(memberId, InvitationToken.hash(token), expiresAt, me.getId());
+        invitations.issue(memberId, InvitationToken.hash(token), expiresAt, issuedBy);
         invitations.deleteIssuedBy(memberId);
         members.endLogins(memberId);
         return new InvitationView(token, expiresAt);
     }
 
     private void refuse(Invitation alive) {
-        String issuer = members.findById(alive.getIssuedBy()).orElseThrow().getName();
+        // 만든 사람이 비어 있으면(운영자가 만들었으면) 언제 만들었는지만 알려준다
+        String issuer = alive.getIssuedBy() == null ? "" : members.findById(alive.getIssuedBy()).orElseThrow().getName() + " · ";
         String when = WHEN.format(alive.getExpiresAt().minus(VALID).atZone(clock.getZone()));
-        throw new DomainException(Kind.CONFLICT, "아직 쓰지 않은 링크가 있어요. (%s · %s에 만듦) 새로 만들면 그 링크는 못 쓰게 돼요."
+        throw new DomainException(Kind.CONFLICT, "아직 쓰지 않은 링크가 있어요. (%s%s에 만듦) 새로 만들면 그 링크는 못 쓰게 돼요."
                 .formatted(issuer, when));
     }
 }

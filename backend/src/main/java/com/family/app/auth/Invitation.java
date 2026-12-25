@@ -16,6 +16,7 @@ class Invitation {
     @JdbcTypeCode(SqlTypes.CHAR)
     private String codeHash;
     private Instant expiresAt;
+    /** 만든 부모. 가족이 아닌 운영자가 만들었으면 null이다. */
     private Long issuedBy;
 
     protected Invitation() {

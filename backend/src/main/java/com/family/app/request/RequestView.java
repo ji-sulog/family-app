@@ -15,6 +15,10 @@ public record RequestView(Long id, RequestType type, String title, String reason
     }
 
     static RequestView of(FamilyRequest r, Member viewer) {
+        return of(r, r.hasNewResultFor(viewer));
+    }
+
+    static RequestView of(FamilyRequest r, boolean newResult) {
         AllowanceRequest allowance = r.getAllowance();
         return new RequestView(r.getId(), r.getType(), r.getTitle(), r.getReason(), r.getStatus(),
                 r.getRequester().getId(), r.getRequester().getName(), r.getPreviousRequestId(), r.getCreatedAt(),
@@ -26,6 +30,6 @@ public record RequestView(Long id, RequestType type, String title, String reason
                         .map(a -> new ApproverView(a.getMember().getId(), a.getMember().getName(),
                                 a.getDecision(), a.getComment(), a.getDecidedAt()))
                         .toList(),
-                r.hasNewResultFor(viewer));
+                newResult);
     }
 }

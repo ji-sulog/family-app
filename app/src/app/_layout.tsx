@@ -50,9 +50,9 @@ export default function RootLayout() {
 function Screens() {
   const { status, me, error, refresh } = useSession();
   const toast = useToast();
-  // 초대 링크는 로그인과 상관없으므로 다른 가족이 잠가둔 기기에서도 볼 수 있다
+  // 초대 링크와 운영 화면은 가족의 로그인과 상관없으므로 다른 가족이 잠가둔 기기에서도 볼 수 있다
   const path = usePathname();
-  const locked = status === 'locked' && path !== '/join';
+  const locked = status === 'locked' && path !== '/join' && !/^\/admin(\/|$)/.test(path);
 
   // 다른 탭에서 사람을 바꾸면 이 화면도 말없이 바뀌므로 알려준다
   const last = useRef(me);
@@ -85,6 +85,7 @@ function Screens() {
           </Stack.Protected>
           {/* 초대 링크는 다른 사람으로 로그인된 기기에서도 열려야 한다 */}
           <Stack.Screen name="join" />
+          <Stack.Screen name="admin" />
         </Stack>
       </View>
     </>
