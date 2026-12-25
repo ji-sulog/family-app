@@ -3,15 +3,24 @@ import { ApiError, BASE_URL, type FamilyRequest, type Invitation, type Member, t
 
 export type FamilySummary = { id: number; name: string; memberNames: string[] };
 
-export type FamilyDetail = { id: number; name: string; members: Member[]; requests: FamilyRequest[]; spending: Spending };
+export type FamilyDetail = { id: number; name: string; members: Member[]; requests: FamilyRequest[]; spending: Spending; letters: Envelope[] };
+
+/** 편지의 겉봉. 내용은 adminApi.letter로 연다. */
+export type Envelope = {
+  id: number;
+  senderName: string;
+  replyToId: number | null;
+  sentAt: string;
+  recipients: { memberId: number; name: string; readAt: string | null }[];
+};
 
 export type Audit = {
   id: number;
-  action: 'VIEW_FAMILY' | 'RENAME_MEMBER' | 'REMOVE_MEMBER' | 'ISSUE_LINK' | 'END_LOGINS';
+  action: 'VIEW_FAMILY' | 'OPEN_LETTER' | 'RENAME_MEMBER' | 'REMOVE_MEMBER' | 'ISSUE_LINK' | 'END_LOGINS';
   familyId: number;
   familyName: string | null;
   targetId: number | null;
-  /** 지운 사람이면 null */
+  /** 지운 사람이거나 편지면 null */
   targetName: string | null;
   at: string;
 };
@@ -50,6 +59,8 @@ export const adminApi = {
   logout: () => call<void>('POST', '/logout'),
   search: (word: string) => call<FamilySummary[]>('GET', `/families?q=${encodeURIComponent(word)}`),
   family: (id: string, month: string) => call<FamilyDetail>('GET', `/families/${id}?month=${month}`),
+  /** 열 때마다 관리 기록에 남는다. 받은 사람에게 읽음으로 보이지는 않는다. */
+  letter: (id: number) => call<{ body: string }>('GET', `/letters/${id}`),
   rename: (id: number, name: string) => call<Member[]>('PUT', `/members/${id}/name`, { name }),
   remove: (id: number) => call<Member[]>('DELETE', `/members/${id}`),
   /** 아직 쓸 수 있는 링크가 있으면 409. replace면 그 링크를 버리고 새로 만든다. */

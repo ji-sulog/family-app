@@ -1,7 +1,9 @@
 package com.family.app.admin;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.time.YearMonth;
+import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -10,6 +12,7 @@ import com.family.app.auth.InvitationService;
 import com.family.app.auth.InvitationService.InvitationView;
 import com.family.app.common.DomainException;
 import com.family.app.common.DomainException.Kind;
+import com.family.app.letter.Letter;
 import com.family.app.member.Family;
 import com.family.app.member.FamilyRepository;
 import com.family.app.member.Member;
@@ -35,11 +38,29 @@ class AdminService {
     record FamilySummary(Long id, String name, List<String> memberNames) {
     }
 
-    record FamilyView(Long id, String name, List<MemberView> members, List<RequestView> requests, SpendingView spending) {
+    record FamilyView(Long id, String name, List<MemberView> members, List<RequestView> requests, SpendingView spending,
+            List<Envelope> letters) {
+    }
+
+    /** 편지의 겉봉. 내용은 openLetter로 한 통씩 열고, 열 때마다 기록이 남는다. */
+    record Envelope(Long id, String senderName, Long replyToId, Instant sentAt, List<Recipient> recipients) {
+
+        record Recipient(Long memberId, String name, Instant readAt) {
+        }
+
+        static Envelope of(Letter l) {
+            return new Envelope(l.getId(), l.getSender().getName(), l.getReplyToId(), l.getSentAt(), l.getRecipients().stream()
+                    .map(r -> new Recipient(r.getMember().getId(), r.getMember().getName(), r.getReadAt()))
+                    .sorted(Comparator.comparing(Recipient::memberId)).toList());
+        }
+    }
+
+    record LetterBody(String body) {
     }
 
     private final AdminFamilyRepository search;
     private final AdminAuditRepository audits;
+    private final AdminLetterRepository letters;
     private final FamilyRepository families;
     private final MemberRepository members;
     private final MemberService memberService;
@@ -48,11 +69,12 @@ class AdminService {
     private final SpendingService spendingService;
     private final Clock clock;
 
-    AdminService(AdminFamilyRepository search, AdminAuditRepository audits, FamilyRepository families,
-            MemberRepository members, MemberService memberService, InvitationService invitationService,
+    AdminService(AdminFamilyRepository search, AdminAuditRepository audits, AdminLetterRepository letters,
+            FamilyRepository families, MemberRepository members, MemberService memberService, InvitationService invitationService,
             RequestReader requestReader, SpendingService spendingService, Clock clock) {
         this.search = search;
         this.audits = audits;
+        this.letters = letters;
         this.families = families;
         this.members = members;
         this.memberService = memberService;
@@ -71,13 +93,24 @@ class AdminService {
         return found.stream().map(f -> new FamilySummary(f.getId(), f.getName(), names.getOrDefault(f.getId(), List.of()))).toList();
     }
 
+    /** shortcut: 편지는 최근 100통까지만 보여준다. 더 오래된 것을 찾을 일이 생기면 페이지를 나눈다. */
     @Transactional
     FamilyView open(Long familyId, YearMonth month) {
         Family family = families.findById(familyId)
                 .orElseThrow(() -> new DomainException(Kind.NOT_FOUND, "가족을 찾을 수 없어요."));
         record(AdminAction.VIEW_FAMILY, familyId, null);
         return new FamilyView(familyId, family.getName(), memberService.everyone(familyId),
-                requestReader.everything(familyId), spendingService.everything(familyId, month));
+                requestReader.everything(familyId), spendingService.everything(familyId, month),
+                letters.findByFamily(familyId, Limit.of(100)).stream().map(Envelope::of).toList());
+    }
+
+    /** 받은 사람의 읽은 시각은 바꾸지 않는다. */
+    @Transactional
+    LetterBody openLetter(Long letterId) {
+        Letter letter = letters.findById(letterId)
+                .orElseThrow(() -> new DomainException(Kind.NOT_FOUND, "편지를 찾을 수 없어요."));
+        record(AdminAction.OPEN_LETTER, letter.getSender().getFamilyId(), letterId);
+        return new LetterBody(letter.getBody());
     }
 
     @Transactional

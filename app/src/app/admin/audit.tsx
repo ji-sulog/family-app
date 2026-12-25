@@ -5,6 +5,7 @@ import { useLoad } from '../../hooks';
 
 const ACTION: Record<Audit['action'], string> = {
   VIEW_FAMILY: '가족을 열어봄',
+  OPEN_LETTER: '편지를 열어봄',
   RENAME_MEMBER: '이름을 고침',
   REMOVE_MEMBER: '등록을 지움',
   ISSUE_LINK: '초대 링크를 만듦',
@@ -22,7 +23,7 @@ export default function AdminAudit() {
             <Sub key={a.id}>
               <Label>{ACTION[a.action]}</Label>
               {`\n${a.familyName ?? '지워진 가족'} (${a.familyId}번)`}
-              {a.targetId !== null && ` · ${a.targetName ?? '지워진 사람'} (${a.targetId}번)`}
+              {a.targetId !== null && ` · ${a.action === 'OPEN_LETTER' ? '편지' : a.targetName ?? '지워진 사람'} (${a.targetId}번)`}
               {` · ${dateTime(a.at)}`}
             </Sub>
           ))}

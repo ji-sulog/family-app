@@ -1,7 +1,7 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { type TextStyle } from 'react-native';
-import { adminApi, type FamilyDetail, useAdminLogins } from '../../admin';
+import { adminApi, type Envelope, type FamilyDetail, useAdminLogins } from '../../admin';
 import { ApiError, type FamilyRequest, type Invitation, type Member, type Spending } from '../../api';
 import { TYPE } from '../../components/RequestCard';
 import { Text } from '../../components/Text';
@@ -35,6 +35,9 @@ export default function AdminFamily() {
             onMonth={(step) => setMonth((now) => ({ value: addMonth(data.spending.month, step), moves: now.moves + 1 }))} />
           <Section title={data.requests.length === 100 ? '최근 요청 100건' : `요청 ${data.requests.length}건`}>
             {data.requests.map((r) => <RequestHistory key={r.id} request={r} />)}
+          </Section>
+          <Section title={data.letters.length === 100 ? '최근 편지 100통' : `편지 ${data.letters.length}통`}>
+            {data.letters.map((l) => <LetterCard key={l.id} letter={l} />)}
           </Section>
         </>
       )}
@@ -166,6 +169,22 @@ function SpendingSection({ spending: s, onMonth }: { spending: Spending; onMonth
 }
 
 const Line = ({ text, note }: { text: string; note?: string }) => <Sub>{text}{note && `\n${note}`}</Sub>;
+
+function LetterCard({ letter: l }: { letter: Envelope }) {
+  const [body, setBody] = useState<string>();
+  const { busy, error, submit } = useSubmit();
+  return (
+    <Card>
+      <Label>{l.senderName} → {l.recipients.map((r) => r.name).join(', ')}</Label>
+      <Sub>{l.id}번 · {dateTime(l.sentAt)}{l.replyToId !== null && ` · ${l.replyToId}번의 답장`}</Sub>
+      <Sub>{l.recipients.map((r) => `${r.name}: ${r.readAt ? `${dateTime(r.readAt)}에 읽음` : '아직 안 읽음'}`).join('\n')}</Sub>
+      {body === undefined
+        ? <Button kind="plain" grow={false} label="내용 보기" busy={busy} onPress={() => submit(async () => setBody((await adminApi.letter(l.id)).body))} />
+        : <Text selectable style={{ color: colors.ink, fontSize: 15, lineHeight: 24 }}>{body}</Text>}
+      <ErrorText>{error}</ErrorText>
+    </Card>
+  );
+}
 
 function RequestHistory({ request: r }: { request: FamilyRequest }) {
   return (

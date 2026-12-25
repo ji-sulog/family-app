@@ -201,6 +201,33 @@ class AdminTest extends IntegrationTest {
     }
 
     @Test
+    void 편지는_내용을_열_때마다_기록이_남고_읽은_시각은_그대로다() {
+        Cookie admin = admin();
+        assertThat(post(MOM, "/api/letters", "{\"idempotencyKey\":\"%s\",\"body\":\"둘만의 이야기\",\"recipientIds\":[%d]}"
+                .formatted(UUID.randomUUID(), MINJUN))).hasStatusOk();
+        long letter = jdbc.queryForObject("SELECT max(id) FROM letter", Long.class);
+
+        MvcTestResult family = as(admin, HttpMethod.GET, "/api/admin/families/1?month=" + MONTH);
+        assertThat(family).bodyJson().extractingPath("$.letters[0].senderName").isEqualTo("엄마");
+        assertThat(family).bodyJson().extractingPath("$.letters[0].recipients[*].name").asArray().containsExactly("민준");
+        assertThat(body(family)).doesNotContain("둘만의 이야기");
+        assertThat(as(admin, HttpMethod.GET, "/api/admin/families/2?month=" + MONTH)).bodyJson().extractingPath("$.letters").asArray().isEmpty();
+
+        assertThat(as(admin, HttpMethod.GET, "/api/admin/letters/" + letter)).bodyJson().extractingPath("$.body").isEqualTo("둘만의 이야기");
+        assertThat(as(admin, HttpMethod.GET, "/api/admin/letters/999999")).hasStatus(404);
+
+        assertThat(jdbc.queryForObject("SELECT read_at IS NULL FROM letter_recipient", Boolean.class)).isTrue();
+        assertThat(audits()).containsExactly("VIEW_FAMILY 1 null", "VIEW_FAMILY 2 null", "OPEN_LETTER 1 " + letter);
+    }
+
+    /** 편지 번호와 구성원 번호는 겹칠 수 있다. */
+    @Test
+    void 편지를_연_기록에_번호가_같은_사람의_이름이_붙지_않는다() {
+        jdbc.update("INSERT INTO admin_audit (action, family_id, target_id, at) VALUES ('OPEN_LETTER', 1, ?, now())", MINJUN);
+        assertThat(as(admin(), HttpMethod.GET, "/api/admin/audit")).bodyJson().extractingPath("$[0].targetName").isNull();
+    }
+
+    @Test
     void 이름을_고치되_같은_집에_같은_이름은_둘_수_없다() {
         Cookie admin = admin();
         long child = registerChild("동셍");
@@ -285,9 +312,13 @@ class AdminTest extends IntegrationTest {
     void 기록을_남기지_못하면_열어볼_수도_바꿀_수도_없다() {
         Cookie admin = admin();
         long child = registerChild("동생");
+        assertThat(post(MOM, "/api/letters", "{\"idempotencyKey\":\"%s\",\"body\":\"둘만의 이야기\",\"recipientIds\":[%d]}"
+                .formatted(UUID.randomUUID(), MINJUN))).hasStatusOk();
+        long letter = jdbc.queryForObject("SELECT max(id) FROM letter", Long.class);
         jdbc.execute("ALTER TABLE admin_audit ADD CONSTRAINT broken CHECK (false)");
         try {
             for (Endpoint e : List.of(new Endpoint(HttpMethod.GET, "/api/admin/families/1?month=" + MONTH),
+                    new Endpoint(HttpMethod.GET, "/api/admin/letters/" + letter),
                     new Endpoint(HttpMethod.DELETE, "/api/admin/members/" + child),
                     new Endpoint(HttpMethod.POST, "/api/admin/members/" + child + "/invitation"),
                     new Endpoint(HttpMethod.POST, "/api/admin/members/" + child + "/logout"))) {
