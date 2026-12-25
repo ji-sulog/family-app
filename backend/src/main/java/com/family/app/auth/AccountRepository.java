@@ -25,6 +25,11 @@ interface AccountRepository extends JpaRepository<Account, Long> {
 
     @Transactional
     @Modifying
+    @Query("update Account a set a.passwordHash = :hash, a.failedCount = 0, a.lockedUntil = null where a.memberId = :memberId")
+    void changePassword(Long memberId, String hash);
+
+    @Transactional
+    @Modifying
     @Query("update Account a set a.failedCount = 0, a.lockedUntil = null where a.memberId = :memberId")
     void clearFailures(Long memberId);
 }

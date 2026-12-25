@@ -40,7 +40,7 @@ export function Lock() {
             <TextLink label="번호를 잊었어요" onPress={() => submit(async () => setForgot(await api.wayBack()))} />
           ) : forgot.hasPassword ? (
             <>
-              <Sub>아이디와 비밀번호로 다시 들어오면 번호를 새로 정할 수 있어요. 비밀번호도 잊었다면 이 버튼 대신 가족에게 새 링크를 부탁해주세요.</Sub>
+              <Sub>아이디와 비밀번호로 다시 들어오면 번호를 새로 정할 수 있어요. 비밀번호도 잊었다면 이 버튼 대신 가족에게 새 링크를 부탁해주세요. 그 링크로 들어오면 비밀번호도 새로 정할 수 있어요.</Sub>
               <Button kind="plain" label="아이디로 다시 들어가기" disabled={busy}
                 onPress={() => submit(async () => { await api.logout(); await refresh(); })} />
             </>

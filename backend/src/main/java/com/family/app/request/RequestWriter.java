@@ -55,6 +55,9 @@ class RequestWriter {
     }
 
     private RequestView save(FamilyRequest request) {
+        if (request.getPreviousRequestId() != null && requests.existsByPreviousRequestId(request.getPreviousRequestId())) {
+            throw new DomainException(Kind.CONFLICT, "이미 다시 올린 요청이에요. 요청함에서 확인해주세요.");
+        }
         return RequestView.of(requests.saveAndFlush(request), request.getRequester());
     }
 
@@ -62,8 +65,9 @@ class RequestWriter {
         return members.findByFamilyIdAndRoleOrderById(child.getFamilyId(), Role.PARENT);
     }
 
+    /** 거절된 요청을 잠가 두 기기에서 동시에 다시 올려도 하나만 남긴다. */
     private FamilyRequest previous(Long id) {
-        return id == null ? null : requests.findById(id)
+        return id == null ? null : requests.findByIdForUpdate(id)
                 .orElseThrow(() -> new DomainException(Kind.INVALID, "거절된 내 요청만 다시 올릴 수 있어요."));
     }
 }

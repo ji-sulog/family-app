@@ -1,5 +1,6 @@
 app:
   allowed-origins: ""          # API를 부를 수 있는 웹 주소
+  guest-tries-per-address: 100 # 로그인 전의 요청을 한 주소에서 10분 동안 받는 횟수. 한집 식구와 이동통신망은 주소를 함께 쓴다
 spring:
   application:
     name: family-app

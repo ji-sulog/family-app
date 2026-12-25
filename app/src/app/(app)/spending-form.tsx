@@ -3,7 +3,7 @@ import { api, ApiError, type Spending, type SpendingChange } from '../../api';
 import { useToast } from '../../components/Toast';
 import { Button, Field, LoadState, Screen, Section, Sub } from '../../components/ui';
 import { DraftForm, RestoredNote, useDiscardDraft, useDraft } from '../../drafts';
-import { changeNote, comma, digits, monthName, thisMonth, won } from '../../format';
+import { addMonth, changeNote, comma, digits, monthName, thisMonth, won } from '../../format';
 import { useLoad, useSubmit } from '../../hooks';
 import { useMe } from '../../session';
 
@@ -56,6 +56,11 @@ function Form({ spending }: { spending: Spending }) {
   const { expenses, regular } = mine;
   const write = (part: keyof Texts, key: string | number, text: string) =>
     setForm((form) => ({ ...form, mine: { ...form.mine, [part]: { ...form.mine[part], [key]: digits(text) } } }));
+  // 정기 용돈은 달마다 같은 일이 많다. 저절로 적지 않고 부모가 눌러서 채운다
+  const { data: last } = useLoad(() => api.spending(addMonth(spending.month, -1)));
+  const lastRegular = last?.allowances.filter((a) => a.regular > 0 && !Number(regular[a.childId] || 0)
+    && spending.allowances.some((now) => now.childId === a.childId)) ?? [];
+  const fillRegular = () => lastRegular.forEach((a) => write('regular', a.childId, String(a.regular)));
   const { busy, error, submit } = useSubmit();
   const requested = spending.allowances.reduce((sum, a) => sum + a.requested, 0);
   const total = [...Object.values(expenses), ...Object.values(regular)].reduce((sum, v) => sum + Number(v), requested);
@@ -93,6 +98,9 @@ function Form({ spending }: { spending: Spending }) {
       </Section>
       <Section title="정기 용돈 (원)">
         <Sub>승인한 요청은 자동으로 더해지니, 정해진 용돈의 한 달 합계만 적어주세요.</Sub>
+        {lastRegular.length > 0 && (
+          <Button kind="plain" label={`${Number(last!.month.slice(5))}월처럼 채우기: ${lastRegular.map((a) => `${a.name} ${won(a.regular)}`).join(', ')}`} onPress={fillRegular} />
+        )}
         {spending.allowances.map((a) => (
           <Field key={a.childId} label={a.name} value={comma(regular[a.childId])} inputMode="numeric" placeholder="0"
             hint={[

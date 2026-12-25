@@ -26,8 +26,11 @@ function Invited({ token }: { token: string }) {
 
   const start = () => submit(async () => {
     await api.join({ token, pin });
+    const { hasPassword } = await api.me();
     await refresh();
     router.replace('/');
+    // 비밀번호까지 잊어서 링크를 받았을 수 있다
+    if (hasPassword) router.push('/password');
   });
 
   // 카카오톡에 남은 링크를 앱을 여는 버튼처럼 다시 누르는 일이 많다. 이미 들어온 사람에게는 실패가 아니다

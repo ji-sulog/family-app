@@ -14,8 +14,19 @@ export function AuthFields({ loginId, password, onLoginId, onPassword }: {
     <>
       <Field label="아이디" value={loginId} onChangeText={(t) => onLoginId(t.toLowerCase())} maxLength={20} autoCapitalize="none"
         autoCorrect={false} autoComplete="username-new" textContentType="username" hint="영문 소문자, 숫자, _로 4~20자" />
-      <Field label="비밀번호" value={password} onChangeText={onPassword} maxLength={64} secureTextEntry autoCapitalize="none"
-        autoComplete="new-password" textContentType="newPassword" hint="영문, 숫자, 기호로 8자 이상" />
+      <NewPasswordField label="비밀번호" value={password} onChange={onPassword} />
     </>
+  );
+}
+
+export function NewPasswordField({ label, value, onChange, onSubmitEditing }: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  onSubmitEditing?: () => void;
+}) {
+  return (
+    <Field label={label} value={value} onChangeText={onChange} maxLength={64} secureTextEntry autoCapitalize="none"
+      autoComplete="new-password" textContentType="newPassword" hint="영문, 숫자, 기호로 8자 이상" onSubmitEditing={onSubmitEditing} />
   );
 }

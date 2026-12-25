@@ -23,6 +23,8 @@ interface FamilyRequestRepository extends JpaRepository<FamilyRequest, Long> {
 
     Optional<FamilyRequest> findByIdempotencyKey(String idempotencyKey);
 
+    boolean existsByPreviousRequestId(Long previousRequestId);
+
     boolean existsByRequesterIdAndTypeAndStatus(Long requesterId, RequestType type, RequestStatus status);
 
     @Modifying

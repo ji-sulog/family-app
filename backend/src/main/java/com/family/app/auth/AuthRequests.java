@@ -34,6 +34,12 @@ final class AuthRequests {
             @NotNull(message = PIN_MESSAGE) @Pattern(regexp = PIN, message = PIN_MESSAGE) String pin) {
     }
 
+    /** @param current 지금 비밀번호. 방금 새 링크로 들어왔으면 없어도 된다. */
+    record ChangePassword(
+            @Size(max = 64, message = "지금 비밀번호를 확인해주세요.") String current,
+            @NotNull(message = PASSWORD_MESSAGE) @Pattern(regexp = PASSWORD, message = PASSWORD_MESSAGE) String password) {
+    }
+
     record Unlock(@NotNull(message = "숫자 4자리를 적어주세요.") @Size(max = 4, message = "숫자 4자리를 적어주세요.") String pin) {
     }
 

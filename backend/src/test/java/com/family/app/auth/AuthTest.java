@@ -382,6 +382,81 @@ class AuthTest extends IntegrationTest {
     }
 
     @Test
+    void 비밀번호를_바꾸면_이_기기만_남고_새_비밀번호로만_들어온다() {
+        Cookie phone = createFamily("mom_new");
+        Cookie laptop = session(login("mom_new", PASSWORD));
+
+        assertThat(changePassword(phone, "\"wrong-pass\"", "brand-new1")).hasStatus(400);
+        assertThat(changePassword(phone, "null", "brand-new1")).hasStatus(400);
+        assertThat(changePassword(phone, "\"" + PASSWORD + "\"", "짧다")).hasStatus(400);
+        assertThat(me(laptop)).hasStatusOk();
+
+        MvcTestResult changed = changePassword(phone, "\"" + PASSWORD + "\"", "brand-new1");
+        assertThat(changed).hasStatus(204);
+        assertThat(me(session(changed))).hasStatusOk();
+        assertThat(me(phone)).hasStatus(401);
+        assertThat(me(laptop)).hasStatus(401);
+        assertThat(login("mom_new", PASSWORD)).hasStatus(401);
+        assertThat(login("mom_new", "brand-new1")).hasStatus(204);
+    }
+
+    @Test
+    void 비밀번호를_바꿀_때도_다섯_번까지만_비교한다() {
+        Cookie phone = createFamily("mom_new");
+        for (int i = 0; i < 5; i++) {
+            assertThat(changePassword(phone, "\"wrong-pass\"", "brand-new1")).hasStatus(400);
+        }
+        assertThat(changePassword(phone, "\"" + PASSWORD + "\"", "brand-new1")).hasStatus(429);
+    }
+
+    @Test
+    void 비밀번호까지_잊은_부모는_새_링크로_들어와_잠깐_동안_새로_정할_수_있다() {
+        Cookie mom = createFamily("mom_new");
+        Cookie dad = session(join(invite(mom, registerDad(mom))));
+
+        Cookie back = session(join(invite(dad, idOf(mom))));
+        assertThat(password(back)).bodyJson().extractingPath("$.needsCurrent").isEqualTo(false);
+        MvcTestResult changed = changePassword(back, "null", "brand-new1");
+        assertThat(changed).hasStatus(204);
+        assertThat(login("mom_new", "brand-new1")).hasStatus(204);
+
+        // 새로 정하고 나면 다시 지금 비밀번호를 묻는다
+        assertThat(password(session(changed))).bodyJson().extractingPath("$.needsCurrent").isEqualTo(true);
+        assertThat(changePassword(session(changed), "null", "one-more-1")).hasStatus(400);
+    }
+
+    @Test
+    void 링크로_들어온_지_오래됐으면_지금_비밀번호를_묻는다() {
+        Cookie mom = createFamily("mom_new");
+        Cookie dad = session(join(invite(mom, registerDad(mom))));
+        Cookie back = session(join(invite(dad, idOf(mom))));
+        set(back, AuthController.JOINED_AT, 11);
+
+        assertThat(password(back)).bodyJson().extractingPath("$.needsCurrent").isEqualTo(true);
+        assertThat(changePassword(back, "null", "brand-new1")).hasStatus(400);
+    }
+
+    @Test
+    void 비밀번호가_없는_사람은_만들_수_없고_잠긴_기기에서는_바꿀_수_없다() {
+        Cookie mom = createFamily("mom_new");
+        Cookie child = session(join(invite(mom, registerChild(mom))));
+        assertThat(changePassword(child, "null", "brand-new1")).hasStatus(403);
+        assertThat(count("account")).isEqualTo(1);
+
+        leaveFor(mom, 6);
+        assertThat(changePassword(mom, "\"" + PASSWORD + "\"", "brand-new1")).hasStatus(423);
+    }
+
+    private MvcTestResult password(Cookie phone) {
+        return mvc.get().uri("/api/password").cookie(phone).exchange();
+    }
+
+    private MvcTestResult changePassword(Cookie phone, String current, String password) {
+        return mvc.put().uri("/api/password").cookie(phone).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"current\":%s,\"password\":\"%s\"}".formatted(current, password)).exchange();
+    }
+
+    @Test
     void 없는_아이디와_틀린_비밀번호는_같은_답을_준다() {
         createFamily("mom_new");
         MvcTestResult unknown = login("nobody_here", PASSWORD);
@@ -534,13 +609,18 @@ class AuthTest extends IntegrationTest {
 
     /** 이 세션이 마지막으로 요청한 때를 몇 분 전으로 돌린다. */
     private void leaveFor(Cookie cookie, int minutes) {
-        String id = new String(Base64.getDecoder().decode(cookie.getValue()));
-        saveLastSeen(sessions, id, System.currentTimeMillis() - Duration.ofMinutes(minutes).toMillis());
+        set(cookie, PinLock.LAST_SEEN, minutes);
     }
 
-    private static <S extends Session> void saveLastSeen(SessionRepository<S> sessions, String id, long lastSeen) {
+    /** 세션에 적힌 때를 몇 분 전으로 돌린다. */
+    private void set(Cookie cookie, String name, int minutesAgo) {
+        String id = new String(Base64.getDecoder().decode(cookie.getValue()));
+        save(sessions, id, name, System.currentTimeMillis() - Duration.ofMinutes(minutesAgo).toMillis());
+    }
+
+    private static <S extends Session> void save(SessionRepository<S> sessions, String id, String name, long value) {
         S session = sessions.findById(id);
-        session.setAttribute(PinLock.LAST_SEEN, lastSeen);
+        session.setAttribute(name, value);
         sessions.save(session);
     }
 

@@ -1,5 +1,6 @@
 app:
   allowed-origins: http://localhost:8081
+  guest-tries-per-address: 100000 # 테스트와 시험은 모두 한 주소에서 온다
 server:
   address: 127.0.0.1           # 비밀번호 없이 들어가는 개발용 전환이 있으므로 이 PC에서만 접속하게 한다
   servlet:

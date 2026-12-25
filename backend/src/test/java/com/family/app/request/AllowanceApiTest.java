@@ -3,6 +3,7 @@ package com.family.app.request;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 import com.family.app.IntegrationTest;
@@ -70,6 +71,27 @@ class AllowanceApiTest extends IntegrationTest {
 
         assertThat(get(MINJUN, "/api/requests/" + second)).bodyJson().extractingPath("$.previousRequestId").isEqualTo((int) first);
         assertThat(get(MINJUN, "/api/requests/" + first)).bodyJson().extractingPath("$.status").isEqualTo("REJECTED");
+    }
+
+    @Test
+    void 거절된_요청_하나에_다시_올린_요청은_하나만_남는다() throws Exception {
+        long rejected = submit(MINJUN, null);
+        post(DAD, "/api/requests/" + rejected + "/decision", "{\"decision\": \"REJECTED\", \"comment\": \"다음에\"}");
+        UUID key = UUID.randomUUID();
+        String retry = body(key, "2000", "준비물", rejected);
+
+        // 두 기기에서 동시에 다시 올린다
+        var results = together(() -> post(MINJUN, "/api/requests/allowance", retry),
+                () -> post(MINJUN, "/api/requests/allowance", body(UUID.randomUUID(), "2500", "준비물", rejected)));
+        assertThat(List.of(results.get(0).get().getResponse().getStatus(), results.get(1).get().getResponse().getStatus()))
+                .containsExactlyInAnyOrder(200, 409);
+        assertThat(count("family_request")).isEqualTo(2);
+
+        // 답을 못 받아 같은 키로 다시 보낸 것은 처음 답을 돌려준다
+        if (results.get(0).get().getResponse().getStatus() == 200) {
+            assertThat(post(MINJUN, "/api/requests/allowance", retry)).hasStatusOk();
+        }
+        assertThat(count("family_request")).isEqualTo(2);
     }
 
     @Test

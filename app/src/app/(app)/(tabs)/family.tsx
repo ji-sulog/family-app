@@ -37,6 +37,7 @@ export default function FamilyScreen() {
         </Section>
       )}
       <View style={{ gap: 10 }}>
+        {me.hasPassword && <Button kind="plain" label="비밀번호 바꾸기" onPress={() => router.push('/password')} />}
         <ErrorText>{logout.error}</ErrorText>
         {leaving ? (
           <>

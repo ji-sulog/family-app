@@ -1,5 +1,7 @@
 package com.family.app.auth;
 
+import java.time.Clock;
+import java.time.Duration;
 import java.util.function.Supplier;
 
 import com.family.app.auth.AuthService.InvitedView;
@@ -15,6 +17,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -28,17 +31,23 @@ import jakarta.validation.Valid;
 @RestController
 class AuthController {
 
+    /** 새 링크로 들어온 때. 비밀번호까지 잊은 사람은 이때부터 잠깐 동안 새로 정할 수 있다. */
+    static final String JOINED_AT = "auth.joinedAt";
+    private static final Duration JUST_JOINED = Duration.ofMinutes(10);
+
     private final AuthService authService;
     private final InvitationService invitationService;
     private final LoginSession session;
     private final PinLock pinLock;
+    private final Clock clock;
 
     AuthController(AuthService authService, InvitationService invitationService, LoginSession session,
-            PinLock pinLock) {
+            PinLock pinLock, Clock clock) {
         this.authService = authService;
         this.invitationService = invitationService;
         this.session = session;
         this.pinLock = pinLock;
+        this.clock = clock;
     }
 
     @PostMapping("/api/auth/families")
@@ -51,6 +60,28 @@ class AuthController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void join(@Valid @RequestBody AuthRequests.Join body, HttpServletRequest req, HttpServletResponse res) {
         session.start(authService.join(body), req, res);
+        req.getSession().setAttribute(JOINED_AT, clock.millis());
+    }
+
+    /** @param needsCurrent 지금 비밀번호를 먼저 넣어야 하는지 */
+    record PasswordView(boolean needsCurrent) {
+    }
+
+    @GetMapping("/api/password")
+    PasswordView password(@CurrentMember Member me, HttpServletRequest req) {
+        return new PasswordView(!justJoined(req));
+    }
+
+    @PutMapping("/api/password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void changePassword(@CurrentMember Member me, @Valid @RequestBody AuthRequests.ChangePassword body,
+            HttpServletRequest req, HttpServletResponse res) {
+        session.start(authService.changePassword(me, body, justJoined(req)), req, res);
+    }
+
+    private boolean justJoined(HttpServletRequest req) {
+        return req.getSession().getAttribute(JOINED_AT) instanceof Long joinedAt
+                && clock.millis() - joinedAt < JUST_JOINED.toMillis();
     }
 
     /** 링크 값이 서버 기록에 남지 않게 주소가 아니라 본문으로 받는다. */

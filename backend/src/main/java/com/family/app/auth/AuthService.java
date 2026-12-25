@@ -127,15 +127,39 @@ class AuthService {
             throw wrong();
         }
         Account account = found.get();
+        if (!matches(account, cmd.password())) {
+            throw wrong();
+        }
+        return enter(members.findById(account.getMemberId()).orElseThrow(), cmd.pin());
+    }
+
+    private boolean matches(Account account, String password) {
         Instant now = clock.instant();
         if (accounts.useTry(account.getMemberId(), now, now.plus(LOCK)) == 0) {
             throw new DomainException(Kind.TOO_MANY, "여러 번 틀려서 잠시 잠겼어요. 10분 뒤에 다시 해주세요.");
         }
-        if (!encoder.matches(cmd.password(), account.getPasswordHash())) {
-            throw wrong();
+        if (!encoder.matches(password, account.getPasswordHash())) {
+            return false;
         }
         accounts.clearFailures(account.getMemberId());
-        return enter(members.findById(account.getMemberId()).orElseThrow(), cmd.pin());
+        return true;
+    }
+
+    /**
+     * 바꾸면 이 기기만 남기고 모두 로그아웃한다. 틀린 횟수를 남겨야 하므로 트랜잭션을 걸지 않고, 로그아웃을 먼저 한다.
+     * 그 사이에 멈춰도 옛 비밀번호로 들어온 기기가 남지 않는다.
+     *
+     * @param byLink 방금 새 링크로 들어왔으면 지금 비밀번호를 묻지 않는다. 비밀번호까지 잊은 사람이 되찾는 길이다.
+     */
+    LoginMember changePassword(Member me, AuthRequests.ChangePassword cmd, boolean byLink) {
+        Account account = accounts.findById(me.getId())
+                .orElseThrow(() -> new DomainException(Kind.FORBIDDEN, "비밀번호 없이 링크로 들어오는 사람이에요."));
+        if (!byLink && (cmd.current() == null || !matches(account, cmd.current()))) {
+            throw new DomainException(Kind.INVALID, "지금 비밀번호가 맞지 않아요.");
+        }
+        members.endLogins(me.getId());
+        accounts.changePassword(me.getId(), encoder.encode(cmd.password()));
+        return new LoginMember(me.getId(), members.findById(me.getId()).orElseThrow().getLoginVersion(), true);
     }
 
     private static DomainException wrong() {

@@ -132,6 +132,9 @@ export const api = {
   openInvitation: (token: string) => call<{ familyName: string; name: string; lastJoinedAt: string | null }>('POST', '/api/auth/invitation', { token }),
   join: (body: { token: string; pin: string }) => call<void>('POST', '/api/auth/join', body),
   /** 번호를 잊었을 때 아이디로 다시 들어올 수 있는지. 잠겨 있어도 답한다. */
+  /** 지금 비밀번호를 먼저 넣어야 하는지. 새 링크로 막 들어왔으면 묻지 않는다. */
+  password: () => call<{ needsCurrent: boolean }>('GET', '/api/password'),
+  changePassword: (body: { current: string | null; password: string }) => call<void>('PUT', '/api/password', body),
   wayBack: () => call<{ hasPassword: boolean }>('GET', '/api/auth/way-back'),
   unlock: (pin: string) => call<void>('POST', '/api/auth/unlock', { pin }),
   registerMember: (body: { name: string; role: Member['role']; birthDate: string | null }) =>
