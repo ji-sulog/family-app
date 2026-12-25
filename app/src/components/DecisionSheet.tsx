@@ -43,7 +43,8 @@ function DecisionSheet({ request, decision, onClose }: { request: FamilyRequest;
   const me = useMe();
   const locked = useSession().status === 'locked';
   const toast = useToast();
-  const insets = useSafeAreaInsets();
+  // 안드로이드 앱은 창에 자판이 뜨면 이 값에 자판 높이를 더한다. 창은 이미 줄었으므로 열릴 때의 값을 쓴다
+  const [bottom] = useState(useSafeAreaInsets().bottom);
   const [comment, setComment] = useState('');
   const { busy, error, submit } = useSubmit();
   const approve = decision === 'APPROVED';
@@ -70,7 +71,7 @@ function DecisionSheet({ request, decision, onClose }: { request: FamilyRequest;
     <Modal visible={!locked} transparent animationType="fade" aria-label={title} onRequestClose={busy ? undefined : onClose}>
       <KeyboardAvoidingView style={styles.area} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView style={styles.sheet} keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ padding: 20, gap: 16, paddingBottom: insets.bottom + 20 }}>
+          contentContainerStyle={{ padding: 20, gap: 16, paddingBottom: bottom + 20 }}>
           {/* 창이 열리면 첫 초점이 여기로 온다. 입력칸으로 바로 가면 폰의 자판이 올라와 무엇을 결정하는지 가린다 */}
           <View tabIndex={-1} style={styles.head}>
             <Text accessibilityRole="header" style={styles.title}>{title}</Text>
