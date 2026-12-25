@@ -20,6 +20,8 @@ const DevSwitcher = __DEV__
 if (Platform.OS === 'web') {
   document.body.style.wordBreak = 'keep-all';
   document.documentElement.lang = 'ko';
+  // 안드로이드 크롬은 키보드가 올라와도 화면을 줄이지 않아서, 바닥 버튼이 키보드에 가려진다
+  document.querySelector<HTMLMetaElement>('meta[name=viewport]')!.content += ', interactive-widget=resizes-content';
 }
 
 export default function RootLayout() {
