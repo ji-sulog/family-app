@@ -27,7 +27,8 @@ function Form({ previous }: { previous?: FamilyRequest }) {
 
   return (
     <RequestForm title={TITLE} sub="집에서 같이 정할 일을 올려요." previous={previous}
-      ready={!!title.trim() && !!reason.trim() && approverIds.length > 0}
+      missing={(!title.trim() && '무엇을 정할지 적어주세요.') || (!reason.trim() && '왜 그렇게 하고 싶은지 적어주세요.')
+        || (approverIds.length === 0 && '결정할 사람을 골라주세요.')}
       send={(draft) => api.submitAgenda({ ...draft, title: title.trim(), reason: reason.trim(), approverIds })}
     >
       <Field label="무엇을 정할까요?" value={title} onChangeText={setTitle} maxLength={100} placeholder="방학에 할머니 댁 가기" />

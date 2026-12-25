@@ -19,7 +19,7 @@ export default function Home() {
   const me = useMe();
   const requests = useRequests();
   const month = thisMonth();
-  const spending = useLoad(() => api.spending(month));
+  const spending = useLoad(() => api.spending(month), { version: requests.approvedCount });
   const { data, family, mine, waiting } = requests;
 
   const alone = me.isParent && family?.length === 1;

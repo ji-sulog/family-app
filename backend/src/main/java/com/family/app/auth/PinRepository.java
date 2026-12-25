@@ -24,6 +24,9 @@ interface PinRepository extends JpaRepository<Pin, Long> {
 
     @Transactional
     @Modifying
-    @Query("update Pin p set p.failedCount = 0 where p.memberId = :memberId")
-    void clearFailures(Long memberId);
+    @Query("""
+            update Pin p set p.failedCount = case when p.failedCount > :tries then p.failedCount - :tries else 0 end
+            where p.memberId = :memberId
+            """)
+    void giveBack(Long memberId, int tries);
 }

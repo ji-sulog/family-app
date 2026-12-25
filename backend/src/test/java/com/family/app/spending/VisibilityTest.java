@@ -3,6 +3,7 @@ package com.family.app.spending;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -11,6 +12,7 @@ import com.family.app.member.Visibility;
 import com.jayway.jsonpath.JsonPath;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
@@ -24,9 +26,9 @@ class VisibilityTest extends IntegrationTest {
 
     @BeforeEach
     void expenses() {
-        spending.update(member(MOM), SpendingTest.MONTH, new SpendingUpdate(
+        SpendingTest.update(spending,
                 Map.of(ExpenseCategory.LIVING, 1_234_567L, ExpenseCategory.TRAVEL, 320_000L),
-                Map.of(MINJUN, 70_001L, SEOYEON, 10_000L)));
+                Map.of(MINJUN, 70_001L, SEOYEON, 10_000L));
     }
 
     String json(long memberId) throws Exception {
@@ -36,8 +38,12 @@ class VisibilityTest extends IntegrationTest {
     }
 
     MvcTestResult askToWiden(long memberId) {
+        return askToWiden(memberId, UUID.randomUUID());
+    }
+
+    MvcTestResult askToWiden(long memberId, UUID key) {
         return post(memberId, "/api/requests/visibility",
-                "{\"idempotencyKey\": \"%s\", \"reason\": \"생활비도 보고 싶어요\"}".formatted(UUID.randomUUID()));
+                "{\"idempotencyKey\": \"%s\", \"reason\": \"생활비도 보고 싶어요\"}".formatted(key));
     }
 
     @Test
@@ -72,6 +78,24 @@ class VisibilityTest extends IntegrationTest {
         assertThat(json(SEOYEON)).contains("LIVING");
         assertThat(count("allowance_entry")).as("정기 용돈 두 줄 그대로").isEqualTo(2);
         assertThat(askToWiden(SEOYEON)).hasStatus(400);
+    }
+
+    @Test
+    void 답을_못_받고_다시_보낸_확장_요청은_그_사이_승인됐어도_처음_요청을_돌려준다() throws Exception {
+        UUID key = UUID.randomUUID();
+        int id = JsonPath.read(askToWiden(SEOYEON, key).getResponse().getContentAsString(), "$.id");
+        post(DAD, "/api/requests/" + id + "/decision", "{\"decision\": \"APPROVED\"}");
+
+        assertThat(askToWiden(SEOYEON, key)).hasStatusOk().bodyJson().extractingPath("$.id").isEqualTo(id);
+    }
+
+    @RepeatedTest(5)
+    void 확장_요청은_답을_받기_전에_또_올릴_수_없다() throws Exception {
+        var results = together(() -> askToWiden(SEOYEON), () -> askToWiden(SEOYEON));
+
+        assertThat(List.of(results.get(0).get().getResponse().getStatus(), results.get(1).get().getResponse().getStatus()))
+                .containsExactlyInAnyOrder(200, 409);
+        assertThat(count("family_request")).isEqualTo(1);
     }
 
     @Test

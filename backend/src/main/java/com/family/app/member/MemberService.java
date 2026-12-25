@@ -20,7 +20,7 @@ class MemberService {
             Visibility visibility, Visibility recommendedVisibility) {
     }
 
-    record MeView(Long id, String name, Role role, String familyName) {
+    record MeView(Long id, String name, Role role, String familyName, boolean hasPassword) {
     }
 
     private final MemberRepository members;
@@ -48,13 +48,17 @@ class MemberService {
     @Transactional(readOnly = true)
     MeView me(Member me) {
         return new MeView(me.getId(), me.getName(), me.getRole(),
-                families.findById(me.getFamilyId()).orElseThrow().getName());
+                families.findById(me.getFamilyId()).orElseThrow().getName(), members.hasPassword(me.getId()));
     }
 
     /** 결재 시스템에서 관리자가 기안자를 등록해주는 것과 같다. 들어오는 것은 초대 링크로 본인이 한다. */
     @Transactional
     void register(Member me, MemberRegister cmd) {
         me.requireParent("가족은 부모만 등록할 수 있어요.");
+        // shortcut: 동시에 등록하면 같은 이름이 둘 생길 수 있다. 헷갈릴 뿐 틀린 데이터는 아니라 유니크 제약은 두지 않는다
+        if (members.existsByFamilyIdAndName(me.getFamilyId(), cmd.name().strip())) {
+            throw new DomainException(Kind.CONFLICT, "같은 이름이 이미 있어요. 구분할 수 있는 이름으로 적어주세요.");
+        }
         if (cmd.role() == Role.PARENT) {
             members.save(Member.parent(me.getFamilyId(), cmd.name().strip()));
             return;
@@ -72,7 +76,8 @@ class MemberService {
     @Transactional
     void remove(Member me, Long memberId) {
         me.requireParent("가족은 부모만 지울 수 있어요.");
-        Member member = members.findById(memberId).filter(m -> m.isSameFamily(me))
+        // 지우는 사이에 초대 링크로 들어올 수 있으므로 먼저 잠그고 본다
+        Member member = members.findByIdForUpdate(memberId).filter(m -> m.isSameFamily(me))
                 .orElseThrow(() -> new DomainException(Kind.NOT_FOUND, "우리 가족을 찾을 수 없어요."));
         if (member.hasJoined()) {
             throw new DomainException(Kind.CONFLICT, "이미 가입한 가족은 지울 수 없어요.");

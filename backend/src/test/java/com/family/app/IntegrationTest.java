@@ -92,10 +92,14 @@ public abstract class IntegrationTest {
 
     /** 두 작업을 동시에 출발시키고 끝날 때까지 기다린다. */
     protected static <T> List<Future<T>> together(Callable<T> first, Callable<T> second) throws Exception {
-        CountDownLatch ready = new CountDownLatch(2);
+        return together(List.of(first, second));
+    }
+
+    protected static <T> List<Future<T>> together(List<Callable<T>> tasks) throws Exception {
+        CountDownLatch ready = new CountDownLatch(tasks.size());
         CountDownLatch start = new CountDownLatch(1);
-        try (var pool = Executors.newFixedThreadPool(2)) {
-            List<Future<T>> results = List.of(first, second).stream().map(task -> pool.submit(() -> {
+        try (var pool = Executors.newFixedThreadPool(tasks.size())) {
+            List<Future<T>> results = tasks.stream().map(task -> pool.submit(() -> {
                 ready.countDown();
                 start.await();
                 return task.call();

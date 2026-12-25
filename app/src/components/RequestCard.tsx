@@ -1,12 +1,11 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { FamilyRequest } from '../api';
 import { ago, dateTime, won } from '../format';
 import { useRequests } from '../requests';
 import { colors } from '../theme';
-import { type Decision, DecisionSheet } from './DecisionSheet';
+import { useDecide } from './DecisionSheet';
 import { Stamp } from './Approval';
 import { Button, type IconName, Sub } from './ui';
 import { Text } from './Text';
@@ -21,7 +20,7 @@ export const TYPE: Record<FamilyRequest['type'], { icon: IconName; label: string
 export function RequestCard({ request: r }: { request: FamilyRequest }) {
   const router = useRouter();
   const { isMyTurn } = useRequests();
-  const [deciding, setDeciding] = useState<Decision>();
+  const decide = useDecide();
   const done = r.approvers.filter((a) => a.decision).length;
 
   return (
@@ -43,11 +42,10 @@ export function RequestCard({ request: r }: { request: FamilyRequest }) {
       </Pressable>
       {isMyTurn(r) && (
         <View style={styles.actions}>
-          <Button kind="plain" label="반려" onPress={() => setDeciding('REJECTED')} />
-          <Button label="승인" onPress={() => setDeciding('APPROVED')} />
+          <Button kind="plain" label="반려" onPress={() => decide(r, 'REJECTED')} />
+          <Button label="승인" onPress={() => decide(r, 'APPROVED')} />
         </View>
       )}
-      {deciding && <DecisionSheet request={r} decision={deciding} onClose={() => setDeciding(undefined)} />}
     </View>
   );
 }

@@ -1,11 +1,12 @@
-import { useRouter } from 'expo-router';
+import { Redirect, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { api, type Member } from '../../../api';
 import { useToast } from '../../../components/Toast';
-import { Button, Chip, ErrorText, Field, Label, Row, Screen } from '../../../components/ui';
+import { Button, Chip, Field, Label, Row, Screen } from '../../../components/ui';
 import { useSubmit } from '../../../hooks';
 import { useRequests } from '../../../requests';
+import { useMe } from '../../../session';
 
 /** 숫자 8자리를 날짜로. 2월 30일처럼 없는 날이면 null */
 function toDate(text: string) {
@@ -23,6 +24,8 @@ export default function NewMember() {
   const [birth, setBirth] = useState('');
   const { busy, error, submit } = useSubmit();
   const birthDate = toDate(birth);
+  const { isParent } = useMe();
+  const missing = !name.trim() ? '이름을 적어주세요.' : role === 'CHILD' && !birthDate ? '생년월일 8자리를 적어주세요.' : undefined;
 
   const save = () => submit(async () => {
     setFamily(await api.registerMember({ name: name.trim(), role, birthDate: role === 'CHILD' ? birthDate : null }));
@@ -30,9 +33,11 @@ export default function NewMember() {
     router.dismissTo('/family');
   });
 
+  if (!isParent) return <Redirect href="/family" />;
   return (
     <Screen title="가족 등록하기" sub="등록한 뒤 그 사람만 쓸 수 있는 초대 링크를 보내요." back="/family"
-      footer={<Button label="등록하기" onPress={save} busy={busy} disabled={!name.trim() || (role === 'CHILD' && !birthDate)} />}>
+      footer={<Button label="등록하기" onPress={save} busy={busy} disabled={!!missing} />}
+      note={missing} error={error}>
       <View style={{ gap: 10 }}>
         <Label>누구예요?</Label>
         <Row>
@@ -45,7 +50,6 @@ export default function NewMember() {
         <Field label="생년월일 8자리" value={birth} onChangeText={(t) => setBirth(t.replace(/\D/g, '').slice(0, 8))} inputMode="numeric"
           placeholder="20120315" hint={birth.length === 8 && !birthDate ? '없는 날짜예요. 다시 확인해주세요.' : '살림을 어디까지 보여줄지 추천할 때만 써요.'} />
       )}
-      <ErrorText>{error}</ErrorText>
     </Screen>
   );
 }

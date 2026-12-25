@@ -9,6 +9,9 @@ spring:
       ddl-auto: validate       # 테이블은 Flyway가 만들고, JPA는 맞는지만 확인한다
     properties:
       hibernate.default_batch_fetch_size: 100
+  jackson:
+    deserialization:
+      accept-float-as-int: false # 3000.9원을 말없이 3000원으로 바꾸지 않고 거절한다
   session:
     timeout: 180d              # 이만큼 안 쓰면 로그아웃된다
     jdbc:

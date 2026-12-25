@@ -26,6 +26,7 @@ export default function FamilyScreen() {
   const { refresh } = useSession();
   const { family: data, setFamily, error, reload } = useRequests();
   const logout = useSubmit();
+  const [leaving, setLeaving] = useState(false);
 
   return (
     <Screen title={me.familyName} sub={`지금 쓰는 사람: ${me.name}`} onRefresh={reload}>
@@ -38,8 +39,19 @@ export default function FamilyScreen() {
       )}
       <View style={{ gap: 10 }}>
         <ErrorText>{logout.error}</ErrorText>
-        <Button kind="plain" label="로그아웃" busy={logout.busy}
-          onPress={() => logout.submit(async () => { await api.logout(); await refresh(); })} />
+        {leaving ? (
+          <>
+            <Sub>
+              {me.hasPassword ? '다시 들어올 때는 아이디와 비밀번호가 필요해요.'
+                : '다시 들어오려면 우리 집 부모에게 새 초대 링크를 받아야 해요. 잠깐 자리를 비우는 거라면 그냥 닫아도 5분 뒤에 저절로 잠겨요.'}
+            </Sub>
+            <View style={styles.buttons}>
+              <Button kind="plain" label="그만두기" disabled={logout.busy} onPress={() => setLeaving(false)} />
+              <Button kind="ink" label="로그아웃하기" busy={logout.busy}
+                onPress={() => logout.submit(async () => { await api.logout(); await refresh(); })} />
+            </View>
+          </>
+        ) : <Button kind="plain" label="로그아웃" onPress={() => setLeaving(true)} />}
       </View>
     </Screen>
   );
@@ -123,14 +135,14 @@ function MemberCard({ member: m, isMe, canManage, onChange }: {
         </View>
       ) : confirming === 'relink' ? (
         <View style={{ gap: 10 }}>
-          <Sub>새 링크를 만들면 지금 {josa(m.name, '이', '가')} 쓰는 기기는 모두 로그아웃돼요.</Sub>
+          <Sub>기기를 바꿨거나 숫자 4자리를 잊었을 때 써요. 새 링크를 만들면 지금 {josa(m.name, '이', '가')} 쓰는 기기는 모두 로그아웃돼요.</Sub>
           <View style={styles.buttons}>
             <Button kind="plain" label="그만두기" disabled={busy} onPress={() => setConfirming(undefined)} />
             <Button label="새 링크 만들기" busy={busy} onPress={makeLink} />
           </View>
         </View>
       ) : (
-        <TextLink label="기기를 바꿨거나 번호를 잊었어요" onPress={() => setConfirming('relink')} />
+        <TextLink label={`${m.name}에게 새 링크 만들어주기`} onPress={() => setConfirming('relink')} />
       ))}
       <ErrorText>{error}</ErrorText>
     </Card>

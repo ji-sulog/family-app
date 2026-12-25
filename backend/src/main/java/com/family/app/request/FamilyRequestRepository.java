@@ -20,6 +20,8 @@ interface FamilyRequestRepository extends JpaRepository<FamilyRequest, Long> {
 
     Optional<FamilyRequest> findByIdempotencyKey(String idempotencyKey);
 
+    boolean existsByRequesterIdAndTypeAndStatus(Long requesterId, RequestType type, RequestStatus status);
+
     @EntityGraph(attributePaths = {"requester", "allowance"})
     @Query("""
             select r from FamilyRequest r

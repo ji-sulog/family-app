@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
-import { type ComponentProps, type ReactNode, useState } from 'react';
+import { type ComponentProps, type ReactNode, useId, useState } from 'react';
 import {
   ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, type TextInputProps, View,
 } from 'react-native';
@@ -12,7 +12,7 @@ import { Text } from './Text';
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
 /** 모든 화면의 틀. 큰 제목이 있고, 아래로 내용이 스크롤된다. */
-export function Screen({ title, sub, back, top, mood, header, footer, onRefresh, children }: {
+export function Screen({ title, sub, back, top, mood, header, footer, note, error, onRefresh, children }: {
   title: string;
   sub?: string;
   /** 뒤로 갈 곳이 없을 때(주소로 바로 열었을 때) 갈 화면 */
@@ -24,6 +24,9 @@ export function Screen({ title, sub, back, top, mood, header, footer, onRefresh,
   header?: ReactNode;
   /** 스크롤과 상관없이 바닥에 붙는 버튼 */
   footer?: ReactNode;
+  /** 바닥 버튼 위에 보여줄 말. 화면이 길어도 늘 보이게 스크롤 밖에 둔다. 오류가 있으면 오류만 보여준다. */
+  note?: string;
+  error?: string;
   onRefresh?: () => Promise<void>;
   children: ReactNode;
 }) {
@@ -62,7 +65,12 @@ export function Screen({ title, sub, back, top, mood, header, footer, onRefresh,
         </View>
         <View style={styles.content}>{children}</View>
       </ScrollView>
-      {footer && <View style={[styles.footer, { paddingBottom: insets.bottom + 12 }]}>{footer}</View>}
+      {footer && (
+        <View style={[styles.footer, { paddingBottom: insets.bottom + 12 }]}>
+          {error ? <ErrorText>{error}</ErrorText> : note && <Sub>{note}</Sub>}
+          <View style={styles.footerButtons}>{footer}</View>
+        </View>
+      )}
     </KeyboardAvoidingView>
   );
 }
@@ -115,6 +123,16 @@ export function Button({ label, onPress, kind = 'primary', icon, disabled, busy,
   );
 }
 
+/** 웹에서 스페이스 키는 버튼 역할에만 듣는다. 라디오와 체크박스도 브라우저의 것처럼 스페이스로 고를 수 있게 한다. */
+const spaceKey = (role: string, onPress: () => void) => (Platform.OS !== 'web' || role === 'button' ? {} : {
+  onKeyDown: (event: unknown) => {
+    const e = event as KeyboardEvent;
+    if (e.key !== ' ') return;
+    e.preventDefault();
+    onPress();
+  },
+});
+
 export function Chip({ label, selected, onPress, role = 'radio' }: {
   label: string;
   selected?: boolean;
@@ -128,6 +146,7 @@ export function Chip({ label, selected, onPress, role = 'radio' }: {
       aria-selected={role === 'tab' ? !!selected : undefined}
       aria-checked={role === 'radio' || role === 'checkbox' ? !!selected : undefined}
       onPress={onPress}
+      {...spaceKey(role, onPress)}
       style={({ pressed }) => [styles.chip, selected && styles.chipOn, pressed && { opacity: 0.6 }]}
     >
       {role === 'checkbox' && selected && <Ionicons name="checkmark" size={18} color="#FFFFFF" />}
@@ -138,11 +157,13 @@ export function Chip({ label, selected, onPress, role = 'radio' }: {
 
 export function Field({ label, hint, big, ...input }: { label: string; hint?: string; big?: boolean } & TextInputProps) {
   const [focused, setFocused] = useState(false);
+  const hintId = useId();
   return (
     <View style={{ gap: 8 }}>
       <Label>{label}</Label>
       <TextInput
         accessibilityLabel={label}
+        {...(!hint ? {} : Platform.OS === 'web' ? { 'aria-describedby': hintId } : { accessibilityHint: hint })}
         placeholderTextColor="#766B5A"
         {...input}
         onFocus={() => setFocused(true)}
@@ -152,7 +173,7 @@ export function Field({ label, hint, big, ...input }: { label: string; hint?: st
           input.multiline && { minHeight: 96, textAlignVertical: 'top' },
         ]}
       />
-      {hint && <Sub>{hint}</Sub>}
+      {hint && <Sub id={hintId}>{hint}</Sub>}
     </View>
   );
 }
@@ -229,7 +250,7 @@ export const Row = ({ children }: { children: ReactNode }) => <View style={style
 
 export const Label = ({ children }: { children: ReactNode }) => <Text style={styles.label}>{children}</Text>;
 
-export const Sub = ({ children }: { children: ReactNode }) => <Text style={styles.sub}>{children}</Text>;
+export const Sub = ({ children, id }: { children: ReactNode; id?: string }) => <Text id={id} style={styles.sub}>{children}</Text>;
 
 export const ErrorText = ({ children }: { children?: string }) =>
   children ? <Text accessibilityRole="alert" style={styles.error}>{children}</Text> : null;
@@ -241,7 +262,8 @@ const styles = StyleSheet.create({
   title: { flexShrink: 1, minWidth: 0, color: colors.ink, fontSize: 26, lineHeight: 35, fontWeight: '700', letterSpacing: -0.4 },
   headerSub: { color: colors.sub, fontSize: 15, lineHeight: 22 },
   content: { padding: 20, paddingBottom: 32, gap: 24 },
-  footer: { flexDirection: 'row', gap: 10, paddingHorizontal: 20, paddingTop: 12, backgroundColor: colors.card, borderTopWidth: 1, borderColor: colors.line },
+  footerButtons: { flexDirection: 'row', gap: 10 },
+  footer: { gap: 10, paddingHorizontal: 20, paddingTop: 12, backgroundColor: colors.card, borderTopWidth: 1, borderColor: colors.line },
   iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   button: { minHeight: 54, borderRadius: 27, flexShrink: 1, paddingHorizontal: 20, paddingVertical: 8, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' },
   primary: { backgroundColor: colors.yellow },
@@ -252,7 +274,7 @@ const styles = StyleSheet.create({
   chipOn: { backgroundColor: colors.ink, borderColor: colors.ink },
   chipText: { top: 1, color: colors.ink, fontSize: 15 },
   label: { color: colors.ink, fontSize: 15, fontWeight: '700' },
-  input: { minHeight: 52, borderWidth: 1.5, borderColor: colors.line, borderRadius: 18, paddingHorizontal: 16, paddingVertical: 13, fontSize: 16, fontFamily: 'Seed', color: colors.ink, backgroundColor: colors.card, outlineStyle: 'none' as never },
+  input: { minHeight: 52, borderWidth: 1.5, borderColor: colors.field, borderRadius: 18, paddingHorizontal: 16, paddingVertical: 13, fontSize: 16, fontFamily: 'Seed', color: colors.ink, backgroundColor: colors.card, outlineStyle: 'none' as never },
   inputBig: { fontSize: 30, fontFamily: 'SeedBold', minHeight: 68, letterSpacing: -0.5 },
   card: { backgroundColor: colors.card, borderRadius: 24, borderWidth: 1, borderColor: colors.line, padding: 18, gap: 12 },
   sectionHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },

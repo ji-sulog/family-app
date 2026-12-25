@@ -5,7 +5,7 @@ import { api, type FamilyRequest } from '../api';
 import { useLoad, useSubmit } from '../hooks';
 import { useRequests } from '../requests';
 import { useToast } from './Toast';
-import { Button, ErrorText, LoadState, Screen } from './ui';
+import { Button, Card, Label, LoadState, Screen, Sub } from './ui';
 
 export type RequestDraft = { idempotencyKey: string; previousRequestId: number | null };
 
@@ -18,11 +18,12 @@ export function WithPrevious({ title, children }: { title: string; children: (pr
 }
 
 /** 세 종류의 요청 양식이 함께 쓰는 틀. 보내면 방금 올린 요청의 결재란으로 간다. */
-export function RequestForm({ title, sub, previous, ready, send, children }: {
+export function RequestForm({ title, sub, previous, missing, send, children }: {
   title: string;
   sub?: string;
   previous?: FamilyRequest;
-  ready: boolean;
+  /** 아직 적지 않아 보낼 수 없는 것. 다 적었으면 비운다. */
+  missing: string | false;
   send: (draft: RequestDraft) => Promise<FamilyRequest>;
   children: ReactNode;
 }) {
@@ -32,6 +33,7 @@ export function RequestForm({ title, sub, previous, ready, send, children }: {
   // 화면을 열 때 한 번만 만든다. 누를 때마다 만들면 두 번 눌렀을 때 요청도 두 건이 된다.
   const [idempotencyKey] = useState(() => randomUUID());
   const { busy, error, submit } = useSubmit();
+  const rejection = previous?.approvers.find((a) => a.decision === 'REJECTED');
 
   const onSend = () => submit(async () => {
     const created = await send({ idempotencyKey, previousRequestId: previous?.id ?? null });
@@ -43,10 +45,11 @@ export function RequestForm({ title, sub, previous, ready, send, children }: {
   return (
     <Screen title={previous ? '고쳐서 다시 올리기' : title} back="/"
       sub={previous ? '지난 요청은 그대로 남고, 새 요청으로 올라가요.' : sub}
-      footer={<Button label="요청 보내기" onPress={onSend} busy={busy} disabled={!ready} />}
+      footer={<Button label="요청 보내기" onPress={onSend} busy={busy} disabled={!!missing} />}
+      note={missing || undefined} error={error}
     >
+      {rejection && <Card tone="soft"><Label>{rejection.name}의 반려 이유</Label><Sub>{rejection.comment}</Sub></Card>}
       {children}
-      <ErrorText>{error}</ErrorText>
     </Screen>
   );
 }

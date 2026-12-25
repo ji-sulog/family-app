@@ -15,10 +15,14 @@ export default function Login() {
   const [pin, setPin] = useState('');
   const { busy, error, submit } = useSubmit();
 
+  const missing = !loginId.trim() || !password ? '아이디와 비밀번호를 적어주세요.' : !validPin(pin) ? '숫자 4자리까지 정하면 들어갈 수 있어요.' : undefined;
+
   const login = () => submit(async () => {
     await api.login({ loginId, password, pin });
     await refresh();
   });
+
+  const onEnter = () => { if (!missing) void login(); };
 
   return (
     <Screen title={'우리 집 일은\n우리끼리 정해요'} mood="hello" sub="용돈도 집안일도 올리고, 도장 찍고, 같이 봐요.">
@@ -26,10 +30,11 @@ export default function Login() {
         <Field label="아이디" value={loginId} onChangeText={setLoginId} autoCapitalize="none" autoCorrect={false}
           autoComplete="username" textContentType="username" maxLength={20} />
         <Field label="비밀번호" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none"
-          autoComplete="current-password" textContentType="password" maxLength={64} />
-        {!!loginId && !!password && <PinField isNew value={pin} onChange={setPin} />}
+          autoComplete="current-password" textContentType="password" maxLength={64} onSubmitEditing={onEnter} />
+        {!!loginId && !!password && <PinField isNew value={pin} onChange={setPin} onSubmitEditing={onEnter} note="쓰던 다른 기기의 번호도 이 번호로 바뀌어요." />}
         <ErrorText>{error}</ErrorText>
-        <Button label="로그인" onPress={login} busy={busy} disabled={!loginId.trim() || !password || !validPin(pin)} />
+        {!error && missing && <Sub>{missing}</Sub>}
+        <Button label="로그인" onPress={login} busy={busy} disabled={!!missing} />
       </View>
       <Section title="처음이에요">
         <Button kind="plain" icon="home-outline" label="부모예요, 가족을 만들래요" onPress={() => router.push('/start')} />

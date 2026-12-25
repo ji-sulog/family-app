@@ -17,9 +17,10 @@ export default function Join() {
 
 function Invited({ token }: { token: string }) {
   const router = useRouter();
-  const { me, refresh } = useSession();
+  const { me, status, refresh } = useSession();
+  const signedIn = status === 'ready' || status === 'locked';
   // 열어보기만 해서는 링크를 쓴 것이 아니다. 시작하기를 눌러야 쓴다.
-  const { data: invited, error: failed, reload } = useLoad(() => api.openInvitation(token));
+  const { data: invited, error: failed, canRetry, reload } = useLoad(() => api.openInvitation(token), { evenLocked: true });
   const [pin, setPin] = useState('');
   const { busy, error, submit } = useSubmit();
 
@@ -29,13 +30,23 @@ function Invited({ token }: { token: string }) {
     router.replace('/');
   });
 
+  // 카카오톡에 남은 링크를 앱을 여는 버튼처럼 다시 누르는 일이 많다. 이미 들어온 사람에게는 실패가 아니다
+  if (failed && !canRetry && signedIn) {
+    return (
+      <Screen title="이미 들어와 있어요" mood="hello"
+        sub={`이 링크는 이미 썼거나 기간이 지났어요. ${me ? `지금 ${asPerson(me.name)} 들어와 있으니` : '들어와 있던 기기라면'} 그대로 쓰면 돼요.`}>
+        <Button label="우리 집 열기" onPress={() => router.replace('/')} />
+        <Sub>다른 사람의 자리로 바꾸려던 거라면 가족에게 새 링크를 부탁해주세요.</Sub>
+      </Screen>
+    );
+  }
   if (!invited) {
     return (
       <Screen title={failed ? '초대 링크를\n열지 못했어요' : '초대 링크를\n확인하고 있어요'} mood={failed ? 'oops' : 'hello'}>
         {failed ? <ErrorText>{failed}</ErrorText> : <ActivityIndicator accessibilityLabel="불러오는 중" color={colors.ink} />}
         {failed && (
           <>
-            <Button label="다시 시도" onPress={reload} />
+            {canRetry && <Button label="다시 시도" onPress={reload} />}
             <Button kind="plain" label="처음 화면으로" onPress={() => router.replace('/')} />
           </>
         )}
@@ -44,10 +55,12 @@ function Invited({ token }: { token: string }) {
   }
   return (
     <Screen title={`${invited.name},\n기다리고 있었어요`} mood="hello" sub={`${invited.familyName}에서 보낸 초대예요.`}
-      footer={<Button label={`${asPerson(invited.name)} 시작하기`} onPress={start} busy={busy} disabled={!validPin(pin)} />}>
+      footer={<Button label={`${asPerson(invited.name)} 시작하기`} onPress={start} busy={busy} disabled={!validPin(pin)} />}
+      note={validPin(pin) ? undefined : '숫자 4자리를 정하면 시작할 수 있어요.'} error={error}>
       <PinField isNew value={pin} onChange={setPin} onSubmitEditing={() => { if (validPin(pin)) void start(); }} />
-      {me && <Sub>지금 이 기기는 {me.name}의 것으로 열려 있어요. 시작하면 {asPerson(invited.name)} 바뀌어요.</Sub>}
-      <ErrorText>{error}</ErrorText>
+      {signedIn && (
+        <Sub>지금 이 기기는 {me ? `${me.name}의 것으로 열려 있어요` : '다른 가족이 쓰고 있어요'}. 시작하면 {asPerson(invited.name)} 바뀌어요.</Sub>
+      )}
     </Screen>
   );
 }

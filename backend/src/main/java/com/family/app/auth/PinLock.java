@@ -27,6 +27,8 @@ import jakarta.servlet.http.HttpSession;
 class PinLock implements HandlerInterceptor, WebMvcConfigurer {
 
     static final String LAST_SEEN = "pin.lastSeen";
+    /** 이 기기에서 번호를 틀린 횟수 */
+    private static final String FAILURES = "pin.failures";
     static final Duration LOCK_AFTER = Duration.ofMinutes(5);
     private static final Duration SAVE_EVERY = Duration.ofSeconds(30);
 
@@ -67,7 +69,17 @@ class PinLock implements HandlerInterceptor, WebMvcConfigurer {
         return true;
     }
 
+    int failures(HttpSession session) {
+        return session.getAttribute(FAILURES) instanceof Integer failures ? failures : 0;
+    }
+
+    void addFailure(HttpSession session) {
+        session.setAttribute(FAILURES, failures(session) + 1);
+    }
+
     void open(HttpSession session) {
+        // 지우지 않고 0으로 둔다. 세션 표에 줄이 없으면 동시에 틀렸을 때 서로 새로 넣다가 충돌한다
+        session.setAttribute(FAILURES, 0);
         session.setAttribute(LAST_SEEN, clock.millis());
     }
 }

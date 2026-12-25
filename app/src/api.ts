@@ -15,7 +15,7 @@ export type Member = {
   recommendedVisibility: Visibility | null;
 };
 
-export type Me = { id: number; name: string; role: Member['role']; familyName: string };
+export type Me = { id: number; name: string; role: Member['role']; familyName: string; hasPassword: boolean };
 
 export type Invitation = { token: string; expiresAt: string };
 
@@ -50,14 +50,23 @@ export type Spending = {
   total: number | null;
 };
 
+/** seen: 고치기 전에 본 금액, amount: 새 금액. null은 적지 않은 것 */
+export type SpendingChange = { seen: number | null; amount: number | null };
+
 export class ApiError extends Error {
   constructor(message: string, readonly status: number) {
     super(message);
   }
 }
 
-let onStopped = (_: 'guest' | 'locked') => {};
-/** 쓰는 도중 로그인이 끊기거나(guest) 자리를 비워 잠기면(locked) 부른다. */
+let actingAs: number | null = null;
+/** 이 화면이 누구의 것인지. 다른 탭에서 사람을 바꾸면 쿠키도 함께 바뀌므로, 서버가 쿠키의 사람과 같은지 확인한다. */
+export const setActingAs = (id: number | null) => {
+  actingAs = id;
+};
+
+let onStopped = (_: 'guest' | 'locked' | 'switched') => {};
+/** 쓰는 도중 로그인이 끊기거나(guest), 자리를 비워 잠기거나(locked), 다른 탭에서 사람이 바뀌면(switched) 부른다. */
 export const setOnStopped = (handler: typeof onStopped) => {
   onStopped = handler;
 };
@@ -69,7 +78,10 @@ export async function call<T>(method: string, path: string, body?: unknown): Pro
     response = await fetch(BASE_URL + path, {
       method,
       credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(actingAs !== null && path !== '/api/me' && { 'X-Acting-As': String(actingAs) }),
+      },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
@@ -78,6 +90,7 @@ export async function call<T>(method: string, path: string, body?: unknown): Pro
   if (!response.ok) {
     if (response.status === 401 && !path.startsWith('/api/auth/')) onStopped('guest');
     if (response.status === 423) onStopped('locked');
+    if (response.status === 412) onStopped('switched');
     const problem = await response.json().catch(() => null);
     throw new ApiError(problem?.detail ?? '문제가 생겼어요. 잠시 뒤 다시 해주세요.', response.status);
   }
@@ -121,8 +134,8 @@ export const api = {
   }) => call<FamilyRequest>('POST', '/api/requests/agenda', body),
   spending: (month: string) => call<Spending>('GET', `/api/spending/${month}`),
   updateSpending: (month: string, body: {
-    expenses: Record<string, number>;
-    regularAllowances: Record<number, number>;
+    expenses: Record<string, SpendingChange>;
+    regularAllowances: Record<number, SpendingChange>;
   }) => call<Spending>('PUT', `/api/spending/${month}`, body),
   decide: (id: number, decision: 'APPROVED' | 'REJECTED', comment: string) =>
     call<FamilyRequest>('POST', `/api/requests/${id}/decision`, { decision, comment: comment.trim() || null }),

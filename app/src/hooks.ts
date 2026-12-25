@@ -3,13 +3,16 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError } from './api';
 import { useSession } from './session';
 
-/** 화면이 열릴 때와 다시 돌아왔을 때 불러오고, reload로 다시 부른다. 늦게 도착한 이전 응답은 버린다. */
-export function useLoad<T>(load: () => Promise<T>) {
+/**
+ * 화면이 열릴 때와 다시 돌아왔을 때 불러오고, reload로 다시 부른다. 늦게 도착한 이전 응답은 버린다.
+ * version이 바뀌어도 다시 부른다. evenLocked는 로그인과 상관없는 것을 볼 때만 쓴다.
+ */
+export function useLoad<T>(load: () => Promise<T>, { version, evenLocked }: { version?: number; evenLocked?: boolean } = {}) {
   const [data, setData] = useState<T>();
-  const [error, setError] = useState<string>();
+  const [failure, setFailure] = useState<Error>();
   const loadRef = useRef(load);
   loadRef.current = load;
-  const locked = useSession().status === 'locked';
+  const locked = useSession().status === 'locked' && !evenLocked;
   const latest = useRef(0);
   const loading = useRef(false);
 
@@ -20,10 +23,10 @@ export function useLoad<T>(load: () => Promise<T>) {
       const result = await loadRef.current();
       if (call === latest.current) {
         setData(result);
-        setError(undefined);
+        setFailure(undefined);
       }
     } catch (e) {
-      if (call === latest.current) setError((e as Error).message);
+      if (call === latest.current) setFailure(e as Error);
     } finally {
       if (call === latest.current) loading.current = false;
     }
@@ -36,12 +39,14 @@ export function useLoad<T>(load: () => Promise<T>) {
     return () => {
       latest.current++;
     };
-  }, [reload, locked]);
+  }, [reload, locked, version]);
   useFocusEffect(useCallback(() => {
     if (!loading.current) void reload();
   }, [reload]));
 
-  return { data, error, reload, setData };
+  // 서버가 거절한 것이 아니라 연결이 안 된 것이면 다시 해볼 만하다
+  const canRetry = !(failure instanceof ApiError && failure.status >= 400 && failure.status < 500);
+  return { data, error: failure?.message, canRetry, reload };
 }
 
 /** 버튼 하나의 전송 상태. 보내는 동안 busy라 두 번 눌리지 않는다. */
