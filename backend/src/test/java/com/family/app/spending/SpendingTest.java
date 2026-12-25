@@ -1,17 +1,23 @@
 package com.family.app.spending;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.YearMonth;
 import java.time.ZoneId;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Future;
 
 import com.family.app.IntegrationTest;
+import com.family.app.common.DomainException;
+import com.family.app.member.Member;
+import com.family.app.member.Role;
 import com.family.app.request.Decision;
 import com.family.app.request.DecisionService;
 import com.family.app.request.RequestService;
+import com.family.app.spending.SpendingUpdate.Change;
 
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
@@ -30,7 +36,30 @@ class SpendingTest extends IntegrationTest {
     DecisionService decisionService;
 
     void save(Map<ExpenseCategory, Long> expenses, Map<Long, Long> regular) {
-        spending.update(member(MOM), MONTH, new SpendingUpdate(expenses, regular));
+        update(spending, expenses, regular);
+    }
+
+    /** 지금 저장된 금액을 보고 고친 것처럼 보낸다. */
+    static void update(SpendingService spending, Map<ExpenseCategory, Long> expenses, Map<Long, Long> regular) {
+        Member mom = new Member(MOM, 1L, Role.PARENT, "엄마", null, null);
+        SpendingView now = spending.view(mom, MONTH);
+        Map<ExpenseCategory, Change> expenseChanges = new HashMap<>();
+        now.expenses().forEach(e -> {
+            if (expenses.containsKey(e.category())) {
+                expenseChanges.put(e.category(), new Change(e.amount(), expenses.get(e.category())));
+            }
+        });
+        Map<Long, Change> regularChanges = new HashMap<>();
+        now.allowances().forEach(a -> {
+            if (regular.containsKey(a.childId())) {
+                regularChanges.put(a.childId(), new Change(a.regular(), regular.get(a.childId())));
+            }
+        });
+        spending.update(mom, MONTH, new SpendingUpdate(expenseChanges, regularChanges));
+    }
+
+    private static SpendingUpdate living(Long seen, Long amount) {
+        return new SpendingUpdate(Map.of(ExpenseCategory.LIVING, new Change(seen, amount)), Map.of());
     }
 
     @Test
@@ -76,7 +105,9 @@ class SpendingTest extends IntegrationTest {
     void 부모_둘이_같은_달을_동시에_처음_적어도_한_줄만_남는다() throws Exception {
         var mom = member(MOM);
         var dad = member(DAD);
-        var update = new SpendingUpdate(Map.of(ExpenseCategory.LIVING, 100L, ExpenseCategory.ETC, 5L), Map.of(MINJUN, 1L, SEOYEON, 2L));
+        var update = new SpendingUpdate(
+                Map.of(ExpenseCategory.LIVING, new Change(null, 100L), ExpenseCategory.ETC, new Change(null, 5L)),
+                Map.of(MINJUN, new Change(0L, 1L), SEOYEON, new Change(0L, 2L)));
 
         var results = together(
                 () -> { spending.update(mom, MONTH, update); return null; },
@@ -87,14 +118,51 @@ class SpendingTest extends IntegrationTest {
         assertThat(count("allowance_entry")).isEqualTo(2);
     }
 
+    @RepeatedTest(5)
+    void 부모_둘이_같은_칸을_다른_금액으로_동시에_고치면_한쪽만_저장된다() throws Exception {
+        var mom = member(MOM);
+        var dad = member(DAD);
+
+        var results = together(
+                () -> { spending.update(mom, MONTH, living(null, 100L)); return null; },
+                () -> { spending.update(dad, MONTH, living(null, 200L)); return null; });
+
+        assertThat(results).filteredOn(r -> r.state() == Future.State.SUCCESS).hasSize(1);
+        assertThat(results).filteredOn(r -> r.state() == Future.State.FAILED).singleElement()
+                .satisfies(r -> assertThat(r.exceptionNow()).isInstanceOf(DomainException.class));
+    }
+
+    @Test
+    void 그_사이_다른_부모가_고친_칸은_알려주고_다시_보고_저장하면_받아준다() {
+        spending.update(member(MOM), MONTH, living(null, 1_000L));
+
+        assertThatThrownBy(() -> spending.update(member(DAD), MONTH, living(null, 2_000L)))
+                .isInstanceOf(DomainException.class).hasMessageContaining("생활비 칸을 1,000원으로");
+        spending.update(member(DAD), MONTH, living(1_000L, 2_000L));
+
+        // 답을 못 받아 똑같이 다시 보낸 것은 받아준다
+        spending.update(member(DAD), MONTH, living(1_000L, 2_000L));
+        assertThat(spending.view(member(MOM), MONTH).total()).isEqualTo(2_000);
+    }
+
+    @Test
+    void 칸을_비우면_0원이_아니라_적지_않은_것이_된다() {
+        spending.update(member(MOM), MONTH, living(null, 1_000L));
+        spending.update(member(MOM), MONTH, living(1_000L, null));
+
+        assertThat(spending.view(member(MOM), MONTH).expenses())
+                .contains(new SpendingView.Expense(ExpenseCategory.LIVING, "생활비", null));
+        assertThat(count("family_expense")).isZero();
+    }
+
     @Test
     void 자녀나_다른_가족은_우리_집_살림을_고칠_수_없다() {
-        String living = "{\"expenses\": {\"LIVING\": 100}, \"regularAllowances\": {}}";
+        String living = "{\"expenses\": {\"LIVING\": {\"amount\": 100}}, \"regularAllowances\": {}}";
         assertThat(put(MINJUN, URI, living)).hasStatus(403);
-        assertThat(put(NEIGHBOR, URI, "{\"expenses\": {}, \"regularAllowances\": {\"3\": 100}}")).hasStatus(400);
-        assertThat(put(MOM, URI, "{\"expenses\": {}, \"regularAllowances\": {\"2\": 100}}")).hasStatus(400);
-        assertThat(put(MOM, URI, "{\"expenses\": {\"LIVING\": -1}, \"regularAllowances\": {}}")).hasStatus(400);
-        assertThat(put(MOM, URI, "{\"expenses\": {\"SECRET\": 1}, \"regularAllowances\": {}}")).hasStatus(400);
+        assertThat(put(NEIGHBOR, URI, "{\"expenses\": {}, \"regularAllowances\": {\"3\": {\"amount\": 100}}}")).hasStatus(400);
+        assertThat(put(MOM, URI, "{\"expenses\": {}, \"regularAllowances\": {\"2\": {\"amount\": 100}}}")).hasStatus(400);
+        assertThat(put(MOM, URI, "{\"expenses\": {\"LIVING\": {\"amount\": -1}}, \"regularAllowances\": {}}")).hasStatus(400);
+        assertThat(put(MOM, URI, "{\"expenses\": {\"SECRET\": {\"amount\": 1}}, \"regularAllowances\": {}}")).hasStatus(400);
         assertThat(count("family_expense")).isZero();
 
         assertThat(put(MOM, URI, living)).hasStatusOk();

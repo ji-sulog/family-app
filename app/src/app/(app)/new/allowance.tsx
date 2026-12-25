@@ -1,11 +1,14 @@
+import { Redirect } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { api, type FamilyRequest } from '../../../api';
 import { RequestForm, WithPrevious } from '../../../components/RequestForm';
-import { Card, Chip, Field, Label, Row, Sub } from '../../../components/ui';
-import { comma, digits, won } from '../../../format';
+import { Chip, Field, Label, Row } from '../../../components/ui';
+import { comma, dateTime, digits, won } from '../../../format';
+import { useMe } from '../../../session';
 
 const TITLE = '용돈 요청';
+const MAX = 100_000_000; // 서버가 받는 가장 큰 금액
 const ADD = [1_000, 5_000, 10_000];
 const DAYS = ['오늘', '내일', '모레'];
 const HOURS = [{ label: '오전 8시', hour: 8 }, { label: '낮 12시', hour: 12 }, { label: '오후 3시', hour: 15 }, { label: '오후 6시', hour: 18 }, { label: '밤 9시', hour: 21 }];
@@ -19,15 +22,17 @@ function at(day: number, hour: number) {
 const hoursLeft = (day: number) => HOURS.filter((h) => at(day, h.hour) > new Date());
 
 export default function NewAllowance() {
+  if (useMe().isParent) return <Redirect href="/" />;
   return <WithPrevious title={TITLE}>{(previous) => <Form previous={previous} />}</WithPrevious>;
 }
 
 function Form({ previous }: { previous?: FamilyRequest }) {
   const [amount, setAmount] = useState(previous?.amount ? String(previous.amount) : '');
   const [reason, setReason] = useState(previous?.reason ?? '');
-  const [day, setDay] = useState<number | null>(null); // null이면 상관없음
+  // 앞 요청에서 고른 때가 아직 남아 있으면 그대로 고를 수 있다
+  const [before] = useState(() => (previous?.neededBy && new Date(previous.neededBy) > new Date() ? previous.neededBy : null));
+  const [day, setDay] = useState<number | 'before' | null>(before ? 'before' : null); // null이면 상관없음
   const [hour, setHour] = useState(15);
-  const rejection = previous?.approvers.find((a) => a.decision === 'REJECTED');
 
   const pickDay = (next: number) => {
     const left = hoursLeft(next);
@@ -37,20 +42,19 @@ function Form({ previous }: { previous?: FamilyRequest }) {
 
   return (
     <RequestForm title={TITLE} sub="부모님 중 한 분이 승인하면 돼요." previous={previous}
-      ready={Number(amount) > 0 && !!reason.trim()}
+      missing={(!(Number(amount) > 0) && '얼마가 필요한지 적어주세요.') || (!reason.trim() && '어디에 쓸지 적어주세요.')}
       send={(draft) => api.submitAllowance({
         ...draft,
         amount: Number(amount),
         reason: reason.trim(),
-        neededBy: day === null ? null : at(day, hour).toISOString(),
+        neededBy: day === null ? null : day === 'before' ? before : at(day, hour).toISOString(),
       })}
     >
-      {rejection && <Card tone="soft"><Label>{rejection.name}의 반려 이유</Label><Sub>{rejection.comment}</Sub></Card>}
       <View style={{ gap: 12 }}>
         <Field big label="얼마가 필요해요? (원)" value={comma(amount)} onChangeText={(t) => setAmount(digits(t))}
           inputMode="numeric" placeholder="0" />
         <Row>
-          {ADD.map((n) => <Chip key={n} role="button" label={`+${won(n)}`} onPress={() => setAmount(digits(String(Number(amount) + n)))} />)}
+          {ADD.map((n) => <Chip key={n} role="button" label={`+${won(n)}`} onPress={() => setAmount(String(Math.min(Number(amount) + n, MAX)))} />)}
           {!!amount && <Chip role="button" label="지우기" onPress={() => setAmount('')} />}
         </Row>
       </View>
@@ -59,10 +63,11 @@ function Form({ previous }: { previous?: FamilyRequest }) {
         <Label>언제까지 필요해요?</Label>
         <Row>
           <Chip label="상관없어요" selected={day === null} onPress={() => setDay(null)} />
+          {before && <Chip label={`전에 고른 ${dateTime(before)}`} selected={day === 'before'} onPress={() => setDay('before')} />}
           {DAYS.map((label, i) => hoursLeft(i).length > 0
             && <Chip key={label} label={label} selected={day === i} onPress={() => pickDay(i)} />)}
         </Row>
-        {day !== null && (
+        {typeof day === 'number' && (
           <Row>{hoursLeft(day).map((h) => <Chip key={h.hour} label={h.label} selected={hour === h.hour} onPress={() => setHour(h.hour)} />)}</Row>
         )}
       </View>

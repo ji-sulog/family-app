@@ -4,8 +4,7 @@ import java.time.YearMonth;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.TreeMap;
+import java.util.Objects;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -13,9 +12,11 @@ import com.family.app.allowance.AllowanceEntryRepository;
 import com.family.app.allowance.AllowanceEntryRepository.MonthlyAllowance;
 import com.family.app.common.DomainException;
 import com.family.app.common.DomainException.Kind;
+import com.family.app.member.FamilyRepository;
 import com.family.app.member.Member;
 import com.family.app.member.MemberRepository;
 import com.family.app.member.Role;
+import com.family.app.spending.SpendingUpdate.Change;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,11 +27,14 @@ class SpendingService {
     private final FamilyExpenseRepository expenses;
     private final AllowanceEntryRepository allowances;
     private final MemberRepository members;
+    private final FamilyRepository families;
 
-    SpendingService(FamilyExpenseRepository expenses, AllowanceEntryRepository allowances, MemberRepository members) {
+    SpendingService(FamilyExpenseRepository expenses, AllowanceEntryRepository allowances, MemberRepository members,
+            FamilyRepository families) {
         this.expenses = expenses;
         this.allowances = allowances;
         this.members = members;
+        this.families = families;
     }
 
     @Transactional(readOnly = true)
@@ -49,15 +53,40 @@ class SpendingService {
     void update(Member me, YearMonth month, SpendingUpdate update) {
         requireSupported(month);
         me.requireParent("살림은 부모만 적을 수 있어요.");
-        Set<Long> children = children(me).stream().map(Member::getId).collect(Collectors.toSet());
-        if (!children.containsAll(update.regularAllowances().keySet())) {
+        List<Member> children = children(me);
+        if (!children.stream().map(Member::getId).collect(Collectors.toSet()).containsAll(update.regularAllowances().keySet())) {
             throw new DomainException(Kind.INVALID, "우리 집 자녀에게만 용돈을 적을 수 있어요.");
         }
-        // 동시에 저장해도 교착이 생기지 않게 늘 같은 순서로 쓴다
-        new TreeMap<>(update.expenses()).forEach((category, amount) ->
-                expenses.upsert(me.getFamilyId(), month.toString(), category.name(), amount));
-        new TreeMap<>(update.regularAllowances()).forEach((childId, amount) ->
-                allowances.upsertRegular(childId, month.toString(), amount));
+        // 우리 집의 저장을 한 번에 하나씩 처리한다. 아직 없는 줄은 잠글 수 없어서 가족을 잠근다
+        families.findByIdForUpdate(me.getFamilyId());
+        for (SpendingView.Expense now : expenses(me.getFamilyId(), month, List.copyOf(update.expenses().keySet()))) {
+            Change change = update.expenses().get(now.category());
+            requireUnchanged(now.label(), now.amount(), change.seen(), change.amount());
+            if (change.amount() == null) {
+                expenses.remove(me.getFamilyId(), month.toString(), now.category());
+            } else {
+                expenses.upsert(me.getFamilyId(), month.toString(), now.category().name(), change.amount());
+            }
+        }
+        for (SpendingView.Allowance now : allowances(children, month)) {
+            Change change = update.regularAllowances().get(now.childId());
+            if (change != null) {
+                requireUnchanged(now.name() + " 용돈", now.regular(), orZero(change.seen()), orZero(change.amount()));
+                allowances.upsertRegular(now.childId(), month.toString(), orZero(change.amount()));
+            }
+        }
+    }
+
+    /** 이미 같은 금액이면 답을 못 받아 다시 보낸 것일 수 있으므로 받아준다. */
+    private static void requireUnchanged(String label, Long now, Long seen, Long amount) {
+        if (!Objects.equals(now, seen) && !Objects.equals(now, amount)) {
+            throw new DomainException(Kind.CONFLICT, "그 사이 다른 부모가 %s 칸을 %s으로 고쳤어요. 그래도 내가 적은 대로 바꾸려면 한 번 더 저장해주세요."
+                    .formatted(label, now == null ? "빈칸" : "%,d원".formatted(now)));
+        }
+    }
+
+    private static long orZero(Long amount) {
+        return amount == null ? 0 : amount;
     }
 
     private List<SpendingView.Expense> expenses(Long familyId, YearMonth month, List<ExpenseCategory> categories) {

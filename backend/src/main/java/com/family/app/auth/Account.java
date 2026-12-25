@@ -27,20 +27,12 @@ class Account implements Persistable<Long> {
         this.passwordHash = passwordHash;
     }
 
-    boolean isLocked(Instant now) {
-        return lockedUntil != null && now.isBefore(lockedUntil);
-    }
-
     Long getMemberId() {
         return memberId;
     }
 
     String getPasswordHash() {
         return passwordHash;
-    }
-
-    int getFailedCount() {
-        return failedCount;
     }
 
     @Override

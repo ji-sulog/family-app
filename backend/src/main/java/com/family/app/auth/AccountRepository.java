@@ -12,16 +12,16 @@ interface AccountRepository extends JpaRepository<Account, Long> {
 
     Optional<Account> findByLoginId(String loginId);
 
-    /** 동시에 틀려도 빠짐없이 세도록 읽고 더하지 않고 DB에서 바로 더한다. 다섯 번째면 잠그고 다시 센다. */
+    /** 비교하기 전에 기회를 먼저 하나 쓴다. 다섯 번째면 미리 잠그고, 맞으면 clearFailures가 푼다. 잠겨 있으면 0을 돌려준다. */
     @Transactional
     @Modifying
     @Query("""
             update Account a set
               a.lockedUntil = case when a.failedCount >= 4 then :lockUntil else a.lockedUntil end,
               a.failedCount = case when a.failedCount >= 4 then 0 else a.failedCount + 1 end
-            where a.memberId = :memberId
+            where a.memberId = :memberId and (a.lockedUntil is null or a.lockedUntil <= :now)
             """)
-    void recordFailure(Long memberId, Instant lockUntil);
+    int useTry(Long memberId, Instant now, Instant lockUntil);
 
     @Transactional
     @Modifying

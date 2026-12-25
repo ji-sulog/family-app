@@ -3,12 +3,17 @@ package com.family.app.auth;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.function.IntFunction;
+import java.util.stream.IntStream;
 
 import com.family.app.IntegrationTest;
 import com.jayway.jsonpath.JsonPath;
 
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -42,6 +47,7 @@ class AuthTest extends IntegrationTest {
 
         assertThat(me(session)).hasStatusOk().bodyJson().extractingPath("$.familyName").isEqualTo("새 가족");
         assertThat(me(session)).bodyJson().extractingPath("$.role").isEqualTo("PARENT");
+        assertThat(me(session)).bodyJson().extractingPath("$.hasPassword").isEqualTo(true);
         String hash = jdbc.queryForObject("SELECT password_hash FROM account", String.class);
         assertThat(hash).startsWith("$2").doesNotContain(PASSWORD);
     }
@@ -61,6 +67,7 @@ class AuthTest extends IntegrationTest {
         MvcTestResult joined = join(token);
         assertThat(joined).hasStatus(204);
         assertThat(me(session(joined))).bodyJson().extractingPath("$.id").asNumber().isEqualTo((int) child);
+        assertThat(me(session(joined))).bodyJson().extractingPath("$.hasPassword").isEqualTo(false);
         assertThat(joinedAt(mom, child)).isNotNull();
 
         assertThat(open(token)).hasStatus(400);
@@ -177,13 +184,106 @@ class AuthTest extends IntegrationTest {
     @Test
     void 번호를_동시에_많이_넣어도_다섯_번까지만_비교한다() throws Exception {
         Cookie mom = createFamily("mom_new");
-        jdbc.update("UPDATE pin SET failed_count = 4");
 
-        var results = together(() -> unlock(mom, "0000"), () -> unlock(mom, "1111"));
+        List<Integer> answers = statuses(30, i -> unlock(mom, "9%03d".formatted(i)));
 
-        assertThat(results.get(0).get()).hasStatus(401);
-        assertThat(results.get(1).get()).hasStatus(401);
+        // 400은 "번호가 달라요"이고, 다섯 번째부터는 모두 로그아웃이다
+        assertThat(answers).isSubsetOf(400, 401);
+        assertThat(answers.stream().filter(s -> s == 400).count()).isLessThanOrEqualTo(4);
         assertThat(jdbc.queryForObject("SELECT failed_count FROM pin", Integer.class)).isEqualTo(5);
+        assertThat(me(mom)).hasStatus(401);
+    }
+
+    @Test
+    void 주인이_자기_폰을_열어도_다른_기기에서_틀린_횟수는_돌아오지_않는다() {
+        Cookie lost = createFamily("mom_new");
+        Cookie phone = session(login("mom_new", PASSWORD));
+        for (int i = 0; i < 3; i++) {
+            assertThat(unlock(lost, "0000")).hasStatus(400);
+        }
+        // 주인도 한 번 틀렸다가 맞힌다. 돌려받는 것은 자기가 쓴 두 번뿐이다
+        assertThat(unlock(phone, "0000")).hasStatus(400);
+        assertThat(unlock(phone, PIN)).hasStatus(204);
+        assertThat(jdbc.queryForObject("SELECT failed_count FROM pin", Integer.class)).isEqualTo(3);
+
+        assertThat(unlock(lost, "0000")).hasStatus(400);
+        assertThat(unlock(lost, "0000")).hasStatus(401);
+        assertThat(unlock(lost, PIN)).hasStatus(401);
+    }
+
+    @Test
+    void 비밀번호를_동시에_많이_넣어도_다섯_번까지만_비교한다() throws Exception {
+        createFamily("mom_new");
+
+        List<Integer> answers = statuses(30, i -> login("mom_new", "wrong-pass" + i));
+
+        assertThat(answers).containsOnly(401, 429);
+        assertThat(answers.stream().filter(s -> s == 401).count()).isEqualTo(5);
+        assertThat(login("mom_new", PASSWORD)).hasStatus(429);
+    }
+
+    @Test
+    void 로그아웃시킨_부모가_만들어_둔_링크도_함께_못_쓰게_된다() {
+        Cookie mom = createFamily("mom_new");
+        long child = registerChild(mom);
+        long dad = registerDad(mom);
+        Cookie dadPhone = session(join(invite(mom, dad)));
+        String linkForMom = invite(dadPhone, idOf(mom));
+        String linkForChild = invite(dadPhone, child);
+        assertThat(me(mom)).hasStatus(401);
+
+        Cookie momAgain = session(login("mom_new", PASSWORD));
+        String linkForDad = invite(momAgain, dad);
+
+        assertThat(join(linkForMom)).hasStatus(400);
+        assertThat(join(linkForChild)).hasStatus(400);
+        assertThat(join(linkForDad)).hasStatus(204);
+    }
+
+    @RepeatedTest(5)
+    void 부모_둘이_동시에_서로를_로그아웃시키면_한_명만_성공한다() throws Exception {
+        Cookie mom = createFamily("mom_new");
+        long dad = registerDad(mom);
+        long momId = idOf(mom);
+        Cookie dadPhone = session(join(invite(mom, dad)));
+
+        var results = together(() -> requestInvitation(mom, dad), () -> requestInvitation(dadPhone, momId));
+
+        assertThat(List.of(status(results.get(0).get()), status(results.get(1).get()))).containsExactlyInAnyOrder(200, 401);
+        assertThat(count("invitation")).isEqualTo(1);
+    }
+
+    @RepeatedTest(5)
+    void 등록을_지우는_것과_링크로_들어오는_것이_겹쳐도_하나만_된다() throws Exception {
+        Cookie mom = createFamily("mom_new");
+        long child = registerChild(mom);
+        String token = invite(mom, child);
+
+        var results = together(() -> join(token), () -> mvc.delete().uri("/api/members/" + child).cookie(mom).exchange());
+
+        assertThat(List.of(status(results.get(0).get()), status(results.get(1).get()))).isIn(List.of(204, 409), List.of(400, 200));
+    }
+
+    @Test
+    void 다른_탭에서_사람이_바뀌었으면_앞사람_화면의_요청을_받지_않는다() {
+        Cookie mom = createFamily("mom_new");
+        long momId = idOf(mom);
+        assertThat(mvc.get().uri("/api/me").cookie(mom).header("X-Acting-As", momId)).hasStatusOk();
+        assertThat(mvc.get().uri("/api/requests").cookie(mom).header("X-Acting-As", MOM)).hasStatus(412);
+        assertThat(mvc.post().uri("/api/members").cookie(mom).header("X-Acting-As", MOM).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"동생\",\"role\":\"PARENT\"}")).hasStatus(412);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM member WHERE id > 5", Integer.class)).isEqualTo(1);
+    }
+
+    @Test
+    void 저장할_수_없는_글자나_이상한_주소에는_우리말로_400을_답한다() {
+        MvcTestResult nul = json("/api/auth/families", "{\"familyName\":\"새\\u0000\",\"name\":\"엄마\",\"loginId\":\"fresh_id\",\"password\":\"%s\",\"pin\":\"%s\"}"
+                .formatted(PASSWORD, PIN));
+        assertThat(nul).hasStatus(400);
+        assertThat(detail(nul)).isEqualTo("입력한 내용을 확인해주세요.");
+        MvcTestResult notNumber = get(MOM, "/api/requests/abc");
+        assertThat(notNumber).hasStatus(400);
+        assertThat(detail(notNumber)).isEqualTo("입력한 내용을 확인해주세요.");
     }
 
     @Test
@@ -269,6 +369,7 @@ class AuthTest extends IntegrationTest {
         assertThat(post(MINJUN, "/api/members", "{\"name\":\"동생\",\"role\":\"CHILD\",\"birthDate\":\"2020-01-01\"}")).hasStatus(403);
         assertThat(post(MOM, "/api/members", "{\"name\":\"동생\",\"role\":\"CHILD\"}")).hasStatus(400);
         assertThat(post(MOM, "/api/members", "{\"name\":\"동생\",\"role\":\"CHILD\",\"birthDate\":\"2999-01-01\"}")).hasStatus(400);
+        assertThat(post(MOM, "/api/members", "{\"name\":\" 민준 \",\"role\":\"CHILD\",\"birthDate\":\"2020-01-01\"}")).hasStatus(409);
     }
 
     @Test
@@ -318,6 +419,33 @@ class AuthTest extends IntegrationTest {
         MvcTestResult result = mvc.post().uri("/api/members/" + memberId + "/invitation").cookie(parent).exchange();
         assertThat(result).hasStatusOk();
         return JsonPath.read(body(result), "$.token");
+    }
+
+    private MvcTestResult requestInvitation(Cookie parent, long memberId) {
+        return mvc.post().uri("/api/members/" + memberId + "/invitation").cookie(parent).exchange();
+    }
+
+    private long registerDad(Cookie parent) {
+        assertThat(mvc.post().uri("/api/members").cookie(parent).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"새 아빠\",\"role\":\"PARENT\"}")).hasStatusOk();
+        return jdbc.queryForObject("SELECT max(id) FROM member", Long.class);
+    }
+
+    private long idOf(Cookie session) {
+        return ((Number) JsonPath.read(body(me(session)), "$.id")).longValue();
+    }
+
+    private static int status(MvcTestResult result) {
+        return result.getResponse().getStatus();
+    }
+
+    /** 같은 요청을 한꺼번에 보내고 답한 상태 코드를 모은다. */
+    private static List<Integer> statuses(int count, IntFunction<MvcTestResult> send) throws Exception {
+        List<Integer> answers = new ArrayList<>();
+        for (var result : together(IntStream.range(0, count).<Callable<MvcTestResult>>mapToObj(i -> () -> send.apply(i)).toList())) {
+            answers.add(status(result.get()));
+        }
+        return answers;
     }
 
     private MvcTestResult open(String token) {

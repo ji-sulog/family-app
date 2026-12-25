@@ -1,4 +1,5 @@
 import { Stack } from 'expo-router';
+import { DecisionProvider } from '../../components/DecisionSheet';
 import { RequestsProvider } from '../../requests';
 import { useMe } from '../../session';
 import { colors } from '../../theme';
@@ -10,7 +11,9 @@ export default function AppLayout() {
   return (
     // 사람이 바뀌면 앞사람의 화면과 데이터가 남지 않게 통째로 새로 만든다
     <RequestsProvider key={me.id}>
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background }, title: '우리 집 살림' }} />
+      <DecisionProvider>
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background }, title: '우리 집 살림' }} />
+      </DecisionProvider>
     </RequestsProvider>
   );
 }

@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 
 @RestController
@@ -59,8 +60,14 @@ class AuthController {
     @PostMapping("/api/auth/unlock")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void unlock(@CurrentMember Member me, @Valid @RequestBody AuthRequests.Unlock body, HttpServletRequest req) {
-        authService.unlock(me, body.pin());
-        pinLock.open(req.getSession());
+        HttpSession session = req.getSession();
+        try {
+            authService.unlock(me, body.pin(), pinLock.failures(session));
+        } catch (DomainException e) {
+            pinLock.addFailure(session);
+            throw e;
+        }
+        pinLock.open(session);
     }
 
     @PostMapping("/api/auth/login")

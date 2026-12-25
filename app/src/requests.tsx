@@ -16,6 +16,8 @@ type Requests = {
   /** 내가 올렸고 아직 기다리는 요청 */
   waiting: FamilyRequest[];
   isMyTurn: (r: FamilyRequest) => boolean;
+  /** 승인된 요청의 수. 승인되면 용돈과 볼 수 있는 살림이 바뀌므로, 살림 화면은 이 수가 바뀔 때 다시 불러온다. */
+  approvedCount: number;
   /** 반려됐고 아직 다시 올리지 않은 내 요청 */
   canRetry: (r: FamilyRequest) => boolean;
 };
@@ -105,6 +107,7 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
     isMyTurn,
     mine: data?.filter(isMyTurn) ?? [],
     waiting: data?.filter((r) => r.requesterId === me.id && r.status === 'PENDING') ?? [],
+    approvedCount: data?.filter((r) => r.status === 'APPROVED').length ?? 0,
     canRetry: (r: FamilyRequest) =>
       r.requesterId === me.id && r.status === 'REJECTED' && !data?.some((next) => next.previousRequestId === r.id),
   }), [data, family, setFamily, error, reload, isMyTurn, me.id]);

@@ -32,6 +32,11 @@ class CurrentMemberResolver implements HandlerMethodArgumentResolver {
             NativeWebRequest request, WebDataBinderFactory binderFactory) {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication != null && authentication.getPrincipal() instanceof LoginMember login) {
+            // 같은 브라우저의 다른 탭에서 사람을 바꾸면 쿠키도 함께 바뀐다. 아빠 화면에서 올린 글이 아이 이름으로 저장되지 않게 한다
+            String actingAs = request.getHeader("X-Acting-As");
+            if (actingAs != null && !actingAs.equals(login.id().toString())) {
+                throw new DomainException(Kind.SWITCHED, "다른 탭에서 쓰는 사람이 바뀌었어요.");
+            }
             return members.findById(login.id())
                     .filter(m -> m.getLoginVersion() == login.loginVersion())
                     .orElseThrow(CurrentMemberResolver::unknown);

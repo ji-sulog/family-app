@@ -6,7 +6,7 @@ export function Avatar({ id, name, joined, size = 48 }: { id: number; name: stri
   return (
     <View style={[styles.circle, { width: size, height: size, borderRadius: size / 2 },
       joined ? { backgroundColor: colors.people[id % colors.people.length] } : styles.empty]}>
-      <Text style={[styles.initial, { fontSize: size * 0.4 }, !joined && { color: colors.sub }]}>{name.slice(0, 1)}</Text>
+      <Text style={[styles.initial, { fontSize: size * 0.4 }, !joined && { color: colors.sub }]}>{Array.from(name)[0]}</Text>
     </View>
   );
 }

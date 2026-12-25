@@ -2,9 +2,10 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { api, type Spending } from '../../../api';
-import { Button, Card, IconButton, LoadState, Screen, Section, Sub } from '../../../components/ui';
+import { Button, Card, IconButton, LoadState, Screen, Section, Sub, TextLink } from '../../../components/ui';
 import { addMonth, monthName, thisMonth, won } from '../../../format';
 import { useLoad } from '../../../hooks';
+import { useRequests } from '../../../requests';
 import { useMe } from '../../../session';
 import { colors } from '../../../theme';
 import { Text } from '../../../components/Text';
@@ -18,7 +19,9 @@ export default function SpendingScreen() {
 function Month({ month, onMonth }: { month: string; onMonth: (month: string) => void }) {
   const router = useRouter();
   const { isParent } = useMe();
-  const { data, error, reload } = useLoad(() => api.spending(month));
+  const { approvedCount, waiting } = useRequests();
+  const asked = waiting.find((r) => r.type === 'VISIBILITY');
+  const { data, error, reload } = useLoad(() => api.spending(month), { version: approvedCount });
   const before = useLoad(() => api.spending(addMonth(month, -1)));
 
   return (
@@ -37,10 +40,12 @@ function Month({ month, onMonth }: { month: string; onMonth: (month: string) => 
         <>
           {data.total !== null && <Total total={data.total} before={before.data?.total ?? null} />}
           <Bars spending={data} isParent={isParent} />
-          {isParent && <Button icon="create-outline" label="이번 달 합계 적기" onPress={() => router.push(`/spending-form?month=${month}`)} />}
-          {data.visibility === 'SHARED_ONLY' && (
+          {isParent && <Button icon="create-outline" label={`${month === thisMonth() ? '이번 달' : monthName(month)} 합계 적기`} onPress={() => router.push(`/spending-form?month=${month}`)} />}
+          {data.visibility === 'SHARED_ONLY' && (asked ? (
+            <TextLink label="더 보고 싶다는 요청에 답을 기다리고 있어요" onPress={() => router.push(`/request/${asked.id}`)} />
+          ) : (
             <Button icon="eye-outline" label="더 보고 싶다고 요청하기" onPress={() => router.push('/new/visibility')} />
-          )}
+          ))}
           {!isParent && <Sub>궁금한 게 있으면 부모님께 물어보세요.</Sub>}
         </>
       )}

@@ -35,6 +35,11 @@ class RequestWriter {
 
     @Transactional
     RequestView save(Member child, VisibilitySubmit cmd) {
+        // 올린 자녀를 잠가 두 번 동시에 올려도 하나만 남긴다
+        members.findByIdForUpdate(child.getId());
+        if (requests.existsByRequesterIdAndTypeAndStatus(child.getId(), RequestType.VISIBILITY, RequestStatus.PENDING)) {
+            throw new DomainException(Kind.CONFLICT, "이미 올린 요청이 있어요. 부모님의 답을 기다려주세요.");
+        }
         return save(FamilyRequest.visibility(child, parentsOf(child), cmd.reason(),
                 previous(cmd.previousRequestId()), cmd.idempotencyKey(), clock.instant()));
     }

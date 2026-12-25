@@ -25,6 +25,7 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             case CONFLICT -> HttpStatus.CONFLICT;
             case TOO_MANY -> HttpStatus.TOO_MANY_REQUESTS;
             case LOCKED -> HttpStatus.LOCKED;
+            case SWITCHED -> HttpStatus.PRECONDITION_FAILED;
         };
         return ProblemDetail.forStatusAndDetail(status, e.getMessage());
     }
@@ -37,5 +38,18 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                 .map(DefaultMessageSourceResolvable::getDefaultMessage)
                 .ifPresent(e.getBody()::setDetail);
         return super.handleMethodArgumentNotValid(e, headers, status, request);
+    }
+
+    /** 스프링이 만든 영어 설명은 앱에 그대로 보이므로 우리말로 바꾼다. */
+    @Override
+    protected ResponseEntity<Object> handleExceptionInternal(
+            Exception e, Object body, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        ResponseEntity<Object> response = super.handleExceptionInternal(e, body, headers, status, request);
+        if (!(e instanceof MethodArgumentNotValidException) && response != null
+                && response.getBody() instanceof ProblemDetail problem) {
+            problem.setDetail(status.is5xxServerError() ? "문제가 생겼어요. 잠시 뒤 다시 해주세요."
+                    : status.value() == 404 ? "찾을 수 없어요." : "입력한 내용을 확인해주세요.");
+        }
+        return response;
     }
 }

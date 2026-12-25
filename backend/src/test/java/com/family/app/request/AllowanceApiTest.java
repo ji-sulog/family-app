@@ -2,6 +2,7 @@ package com.family.app.request;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.Instant;
 import java.util.UUID;
 
 import com.family.app.IntegrationTest;
@@ -43,6 +44,18 @@ class AllowanceApiTest extends IntegrationTest {
         assertThat(jdbc.queryForMap("SELECT child_id, request_id, amount FROM allowance_entry"))
                 .containsEntry("child_id", MINJUN).containsEntry("request_id", id).containsEntry("amount", 3000L);
         assertThat(post(DAD, "/api/requests/" + id + "/decision", "{\"decision\": \"APPROVED\"}")).hasStatus(409);
+    }
+
+    @Test
+    void 이상한_금액이나_날짜는_저장하지_않고_거절한다() {
+        String body = body(UUID.randomUUID(), "3000", "준비물", null);
+        assertThat(post(MINJUN, "/api/requests/allowance", body.replace("3000", "3000.9"))).hasStatus(400);
+        for (String when : new String[] {"+999999999-01-01T00:00:00Z", "2000-01-01T00:00:00Z"}) {
+            assertThat(post(MINJUN, "/api/requests/allowance", body.replace("}", ", \"neededBy\": \"" + when + "\"}"))).hasStatus(400);
+        }
+        assertThat(count("family_request")).isZero();
+        assertThat(post(MINJUN, "/api/requests/allowance",
+                body.replace("}", ", \"neededBy\": \"" + Instant.now().plusSeconds(3600) + "\"}"))).hasStatusOk();
     }
 
     @Test

@@ -12,7 +12,6 @@ interface FamilyExpenseRepository extends JpaRepository<FamilyExpense, Long> {
     List<FamilyExpense> findByFamilyIdAndExpenseMonthAndCategoryIn(
             Long familyId, String expenseMonth, Collection<ExpenseCategory> categories);
 
-    /** 부모 둘이 같은 달을 동시에 처음 적어도 유니크 제약 오류 없이 나중 값으로 남는다. */
     @Modifying
     @Query(nativeQuery = true, value = """
             INSERT INTO family_expense (family_id, expense_month, category, amount)
@@ -20,4 +19,8 @@ interface FamilyExpenseRepository extends JpaRepository<FamilyExpense, Long> {
             ON CONFLICT (family_id, expense_month, category) DO UPDATE SET amount = excluded.amount
             """)
     void upsert(Long familyId, String month, String category, long amount);
+
+    @Modifying
+    @Query("delete from FamilyExpense e where e.familyId = :familyId and e.expenseMonth = :month and e.category = :category")
+    void remove(Long familyId, String month, ExpenseCategory category);
 }

@@ -1,23 +1,38 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { api, type Spending } from '../../api';
+import { api, ApiError, type Spending, type SpendingChange } from '../../api';
 import { useToast } from '../../components/Toast';
-import { Button, ErrorText, Field, LoadState, Screen, Section, Sub } from '../../components/ui';
+import { Button, Field, LoadState, Screen, Section, Sub } from '../../components/ui';
 import { comma, digits, monthName, thisMonth, won } from '../../format';
 import { useLoad, useSubmit } from '../../hooks';
+import { useMe } from '../../session';
 
 const toText = (amount: number | null) => (amount === null ? '' : String(amount));
 
-/** 고친 칸만 보낸다. 엄마가 적는 동안 아빠가 고친 다른 칸을 옛 값으로 덮지 않는다. */
-function changed(before: Record<string, string>, after: Record<string, string>) {
+const toAmount = (text: string) => (text === '' ? null : Number(text));
+
+const texts = (spending: Spending) => ({
+  expenses: Object.fromEntries(spending.expenses.map((e) => [e.category, toText(e.amount)])),
+  regular: Object.fromEntries(spending.allowances.map((a) => [a.childId, toText(a.regular)])),
+});
+
+/** 고친 칸만, 고치기 전에 본 금액과 함께 보낸다. 그 사이 다른 부모가 같은 칸을 고쳤으면 서버가 알려준다. */
+function changed(before: Record<string, string>, after: Record<string, string>): Record<string, SpendingChange> {
   return Object.fromEntries(
-    Object.entries(after).filter(([key, value]) => value !== before[key]).map(([key, value]) => [key, Number(value)]),
+    Object.entries(after).filter(([key, value]) => value !== before[key])
+      .map(([key, value]) => [key, { seen: toAmount(before[key]), amount: toAmount(value) }]),
   );
 }
 
+/** 새로 불러온 금액으로 바꾸되, 내가 고친 칸은 적던 대로 둔다. */
+const merge = (before: Record<string, string>, mine: Record<string, string>, latest: Record<string, string>) =>
+  Object.fromEntries(Object.entries(latest).map(([key, value]) => [key, mine[key] === before[key] ? value : mine[key]]));
+
 export default function SpendingFormScreen() {
   const month = useLocalSearchParams<{ month?: string }>().month ?? thisMonth();
+  const { isParent } = useMe();
   const { data, error, reload } = useLoad(() => api.spending(month));
+  if (!isParent) return <Redirect href="/spending" />;
   if (!data) return <Screen title="살림 적기" back="/spending"><LoadState loaded={false} error={error} onRetry={reload} /></Screen>;
   return <Form spending={data} />;
 }
@@ -26,10 +41,7 @@ function Form({ spending }: { spending: Spending }) {
   const router = useRouter();
   const toast = useToast();
   // 처음 연 값을 기준으로 삼는다. 뒤에서 다시 불러와도 적던 내용이 바뀌지 않는다.
-  const [before] = useState(() => ({
-    expenses: Object.fromEntries(spending.expenses.map((e) => [e.category, toText(e.amount)])),
-    regular: Object.fromEntries(spending.allowances.map((a) => [a.childId, toText(a.regular)])),
-  }));
+  const [before, setBefore] = useState(() => texts(spending));
   const [expenses, setExpenses] = useState(before.expenses);
   const [regular, setRegular] = useState(before.regular);
   const { busy, error, submit } = useSubmit();
@@ -37,10 +49,21 @@ function Form({ spending }: { spending: Spending }) {
   const total = [...Object.values(expenses), ...Object.values(regular)].reduce((sum, v) => sum + Number(v), requested);
 
   const save = () => submit(async () => {
-    await api.updateSpending(spending.month, {
-      expenses: changed(before.expenses, expenses),
-      regularAllowances: changed(before.regular, regular),
-    });
+    try {
+      await api.updateSpending(spending.month, {
+        expenses: changed(before.expenses, expenses),
+        regularAllowances: changed(before.regular, regular),
+      });
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 409) {
+        // 바뀐 금액을 읽어두었으므로, 알림을 보고 한 번 더 저장하면 내가 적은 대로 바뀐다
+        const latest = texts(await api.spending(spending.month));
+        setExpenses(merge(before.expenses, expenses, latest.expenses));
+        setRegular(merge(before.regular, regular, latest.regular));
+        setBefore(latest);
+      }
+      throw e;
+    }
     toast('저장했어요');
     if (router.canGoBack()) router.back();
     else router.replace('/spending');
@@ -48,7 +71,7 @@ function Form({ spending }: { spending: Spending }) {
 
   return (
     <Screen title={`${monthName(spending.month)} 살림 적기`} sub="카테고리별 한 달 합계만 적으면 돼요." back="/spending"
-      footer={<Button label={`합계 ${won(total)} 저장`} onPress={save} busy={busy} />}>
+      error={error} footer={<Button label={`합계 ${won(total)} 저장`} onPress={save} busy={busy} />}>
       <Section title="가족 지출 (원)">
         {spending.expenses.map((e) => (
           <Field key={e.category} label={e.label} value={comma(expenses[e.category])} inputMode="numeric" placeholder="아직 안 적었어요"
@@ -63,7 +86,6 @@ function Form({ spending }: { spending: Spending }) {
             onChangeText={(t) => setRegular((all) => ({ ...all, [a.childId]: digits(t) }))} />
         ))}
       </Section>
-      <ErrorText>{error}</ErrorText>
     </Screen>
   );
 }

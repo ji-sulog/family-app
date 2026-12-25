@@ -67,9 +67,11 @@ class AuthService {
     /** 링크마다 들어올 사람이 정해져 있다. 누구로 시작할지는 요청이 아니라 링크가 정하고, 한 번만 쓸 수 있다. */
     @Transactional
     LoginMember join(AuthRequests.Join cmd) {
-        Invitation invitation = usable(invitations.findByCodeHashForUpdate(InvitationToken.hash(cmd.token())));
-        Member member = members.findById(invitation.getMemberId()).orElseThrow();
-        invitations.delete(invitation);
+        String hash = InvitationToken.hash(cmd.token());
+        // 링크 만들기, 등록 지우기와 같은 순서로 사람을 먼저 잠근다. 기다리는 사이에 링크가 바뀌었을 수 있어 그 뒤에 본다
+        Optional<Member> locked = invitations.findMemberId(hash).flatMap(members::findByIdForUpdate);
+        invitations.delete(usable(invitations.findByCodeHashForUpdate(hash)));
+        Member member = locked.orElseThrow();
         member.join(clock.instant());
         return enter(member, cmd.pin());
     }
@@ -85,14 +87,18 @@ class AuthService {
         return new LoginMember(member.getId(), member.getLoginVersion(), true);
     }
 
-    /** 다섯 번 틀리면 모든 기기에서 로그아웃한다. 틀린 횟수를 남겨야 하므로 트랜잭션을 걸지 않는다. */
-    void unlock(Member me, String number) {
+    /**
+     * 다섯 번 틀리면 모든 기기에서 로그아웃한다. 틀린 횟수를 남겨야 하므로 트랜잭션을 걸지 않는다.
+     * 맞히면 이 기기에서 틀린 횟수(ownFailures)만 돌려받는다. 0으로 되돌리면, 주인이 자기 폰을 열 때마다
+     * 남의 손에 있는 다른 기기도 다시 다섯 번을 얻는다.
+     */
+    void unlock(Member me, String number, int ownFailures) {
         if (pins.useTry(me.getId()) == 0) {
             throw loggedOut(me);
         }
         Pin pin = pins.findById(me.getId()).orElseThrow();
         if (encoder.matches(number, pin.getPinHash())) {
-            pins.clearFailures(me.getId());
+            pins.giveBack(me.getId(), ownFailures + 1);
             return;
         }
         if (pin.triesLeft() <= 0) {
@@ -116,16 +122,13 @@ class AuthService {
         }
         Account account = found.get();
         Instant now = clock.instant();
-        if (account.isLocked(now)) {
+        if (accounts.useTry(account.getMemberId(), now, now.plus(LOCK)) == 0) {
             throw new DomainException(Kind.TOO_MANY, "여러 번 틀려서 잠시 잠겼어요. 10분 뒤에 다시 해주세요.");
         }
         if (!encoder.matches(cmd.password(), account.getPasswordHash())) {
-            accounts.recordFailure(account.getMemberId(), now.plus(LOCK));
             throw wrong();
         }
-        if (account.getFailedCount() > 0) {
-            accounts.clearFailures(account.getMemberId());
-        }
+        accounts.clearFailures(account.getMemberId());
         return enter(members.findById(account.getMemberId()).orElseThrow(), cmd.pin());
     }
 

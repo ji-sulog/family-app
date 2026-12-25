@@ -14,7 +14,9 @@ interface InvitationRepository extends JpaRepository<Invitation, Long> {
 
     Optional<Invitation> findByCodeHash(String codeHash);
 
-    /** 같은 링크로 동시에 시작하면 뒤에 온 쪽은 기다렸다가 이미 지워진 링크를 보게 된다. */
+    @Query("select i.memberId from Invitation i where i.codeHash = :codeHash")
+    Optional<Long> findMemberId(String codeHash);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select i from Invitation i where i.codeHash = :codeHash")
     Optional<Invitation> findByCodeHashForUpdate(String codeHash);
@@ -22,8 +24,13 @@ interface InvitationRepository extends JpaRepository<Invitation, Long> {
     /** 다시 만들면 이전 링크는 못 쓰게 된다. */
     @Modifying
     @Query(nativeQuery = true, value = """
-            INSERT INTO invitation (member_id, code_hash, expires_at) VALUES (:memberId, :codeHash, :expiresAt)
-            ON CONFLICT (member_id) DO UPDATE SET code_hash = excluded.code_hash, expires_at = excluded.expires_at
+            INSERT INTO invitation (member_id, code_hash, expires_at, issued_by) VALUES (:memberId, :codeHash, :expiresAt, :issuedBy)
+            ON CONFLICT (member_id) DO UPDATE
+            SET code_hash = excluded.code_hash, expires_at = excluded.expires_at, issued_by = excluded.issued_by
             """)
-    void issue(Long memberId, String codeHash, Instant expiresAt);
+    void issue(Long memberId, String codeHash, Instant expiresAt, Long issuedBy);
+
+    @Modifying
+    @Query(nativeQuery = true, value = "DELETE FROM invitation WHERE issued_by = :memberId")
+    void deleteIssuedBy(Long memberId);
 }

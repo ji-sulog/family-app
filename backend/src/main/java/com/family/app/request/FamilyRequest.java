@@ -1,6 +1,7 @@
 package com.family.app.request;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -77,6 +78,10 @@ public class FamilyRequest {
             Instant neededBy, FamilyRequest previous, UUID idempotencyKey, Instant now) {
         if (child.isParent()) {
             throw new DomainException(Kind.FORBIDDEN, "용돈은 자녀만 요청할 수 있어요.");
+        }
+        // 화면을 열어둔 사이 조금 지난 시각은 받아준다
+        if (neededBy != null && (neededBy.isBefore(now.minus(1, ChronoUnit.DAYS)) || neededBy.isAfter(now.plus(366, ChronoUnit.DAYS)))) {
+            throw new DomainException(Kind.INVALID, "언제까지 필요한지 다시 골라주세요.");
         }
         FamilyRequest request = new FamilyRequest(
                 RequestType.ALLOWANCE, child, parents, "용돈 요청", reason, previous, idempotencyKey, now);
