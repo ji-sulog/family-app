@@ -1,13 +1,14 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { api, type FamilyRequest } from '../../../api';
 import { ApprovalBox } from '../../../components/Approval';
 import { useDecide } from '../../../components/DecisionSheet';
 import { RetryNote, TYPE } from '../../../components/RequestCard';
-import { Button, Card, LoadState, Notice, Screen, Section, Sub, TextLink } from '../../../components/ui';
+import { useToast } from '../../../components/Toast';
+import { Button, Card, ErrorText, LoadState, Notice, Screen, Section, Sub, TextLink } from '../../../components/ui';
 import { dateTime, josa, won } from '../../../format';
-import { useLoad } from '../../../hooks';
+import { useLoad, useSubmit } from '../../../hooks';
 import { useRequests } from '../../../requests';
 import { useMe, useSession } from '../../../session';
 import { useShare, WEB_URL } from '../../../share';
@@ -36,7 +37,7 @@ function approvedText(r: FamilyRequest, me: { id: number; isKeeper: boolean }) {
     : `돈은 승인한 ${josa(approver.name, '이', '가')} 보낼 차례예요.`}`;
 }
 const FORM = { ALLOWANCE: 'allowance', VISIBILITY: 'visibility', AGENDA: 'agenda' };
-const STATUS = { PENDING: '기다리는 중', APPROVED: '승인됐어요', REJECTED: '거절됐어요' };
+const STATUS = { PENDING: '기다리는 중', APPROVED: '승인됐어요', REJECTED: '거절됐어요', WITHDRAWN: '거뒀어요' };
 
 export default function RequestScreen() {
   const id = Number(useLocalSearchParams<{ id: string }>().id);
@@ -81,11 +82,12 @@ export default function RequestScreen() {
         <Notice mood="yay" title="도장 꾹! 승인됐어요"
           text={approvedText(r, me)} />
       )}
-      {canRetry(r) && <Notice mood="oops" title="이번에는 거절됐어요" text="이유를 읽어보고 고쳐서 다시 올릴 수 있어요." />}
+      {r.status === 'REJECTED' && canRetry(r) && <Notice mood="oops" title="이번에는 거절됐어요" text="이유를 읽어보고 고쳐서 다시 올릴 수 있어요." />}
 
       <View style={{ gap: 10 }}>
         <ApprovalBox request={r} />
         {r.status === 'PENDING' && <Sub>{RULE[r.type]}</Sub>}
+        {r.openToFamily && <Sub>가족 모두에게 보이는 일이에요.</Sub>}
         <RetryNote request={r} />
         {r.status === 'PENDING' && r.requesterId === me.id && (
           // 형제가 함께 있는 방에 보낼 수 있어서 금액과 이유는 넣지 않는다
@@ -93,6 +95,7 @@ export default function RequestScreen() {
             onPress={() => share(`${josa(me.name, '이', '가')} ${r.type === 'AGENDA' ? '같이 정할 일을' : `${TYPE[r.type].label} 요청을`} 올렸어요. 확인해주세요.\n${WEB_URL}/request/${r.id}`,
               '복사하지 못했어요. 가족에게 직접 알려주세요')} />
         )}
+        {r.status === 'PENDING' && r.requesterId === me.id && r.approvers.every((a) => !a.decision) && <Withdraw id={r.id} />}
       </View>
 
       <Section title={r.type === 'ALLOWANCE' ? '어디에 쓰나요' : '이유'}>
@@ -116,11 +119,39 @@ export default function RequestScreen() {
 
       {(r.previousRequestId || next) && (
         <View style={{ gap: 12 }}>
-          {r.previousRequestId && <TextLink label="앞서 거절된 요청 보기" onPress={() => router.push(`/request/${r.previousRequestId}`)} />}
+          {r.previousRequestId && <TextLink label="앞서 올린 요청 보기" onPress={() => router.push(`/request/${r.previousRequestId}`)} />}
           {next && <TextLink label="다시 올린 요청 보기" onPress={() => router.push(`/request/${next.id}`)} />}
         </View>
       )}
     </Screen>
+  );
+}
+
+/** 아무도 결정하지 않았을 때만 보인다. */
+function Withdraw({ id }: { id: number }) {
+  const { reload } = useRequests();
+  const toast = useToast();
+  const [asking, setAsking] = useState(false);
+  const { busy, error, submit } = useSubmit();
+  const withdraw = () => submit(async () => {
+    try {
+      await api.withdraw(id);
+      toast('요청을 거뒀어요');
+    } finally {
+      await reload(); // 그 사이 결정됐으면 화면이 그 결과로 바뀐다
+    }
+  });
+
+  if (!asking) return <TextLink label="요청 거두기" onPress={() => setAsking(true)} />;
+  return (
+    <View style={{ gap: 10 }}>
+      <Sub>거두면 아무도 결정할 수 없어요. 기록은 남고, 고쳐서 다시 올릴 수 있어요.</Sub>
+      <ErrorText>{error}</ErrorText>
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <Button kind="plain" label="그만두기" disabled={busy} onPress={() => setAsking(false)} />
+        <Button kind="ink" label="거두기" busy={busy} onPress={withdraw} />
+      </View>
+    </View>
   );
 }
 

@@ -64,7 +64,7 @@ public abstract class IntegrationTest {
     }
 
     protected static AgendaSubmit agenda(UUID key, Long... approverIds) {
-        return new AgendaSubmit(key, "방학에 할머니 댁 가기", "일주일 다녀오자", Set.of(approverIds), null);
+        return new AgendaSubmit(key, "방학에 할머니 댁 가기", "일주일 다녀오자", Set.of(approverIds), false, null);
     }
 
     protected int count(String table) {

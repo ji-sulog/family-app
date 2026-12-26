@@ -9,7 +9,7 @@ import com.family.app.member.Member;
 /** @param newResult 끝났는데 올린 사람이 아직 결과를 열어보지 않았으면 true. 올린 사람에게만 알려준다. */
 public record RequestView(Long id, RequestType type, String title, String reason, RequestStatus status,
         Long requesterId, String requesterName, Long previousRequestId, Instant createdAt,
-        Long amount, Instant neededBy, List<ApproverView> approvers, boolean newResult) {
+        Long amount, Instant neededBy, List<ApproverView> approvers, boolean openToFamily, boolean newResult) {
 
     public record ApproverView(Long memberId, String name, Decision decision, String comment, Instant decidedAt) {
     }
@@ -30,6 +30,6 @@ public record RequestView(Long id, RequestType type, String title, String reason
                         .map(a -> new ApproverView(a.getMember().getId(), a.getMember().getName(),
                                 a.getDecision(), a.getComment(), a.getDecidedAt()))
                         .toList(),
-                newResult);
+                r.isOpenToFamily(), newResult);
     }
 }

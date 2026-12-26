@@ -103,7 +103,7 @@ function DecisionSheet({ request, decision, onClose }: { request: FamilyRequest;
     onClose();
   });
 
-  const title = tooLate ? '먼저 결정됐어요' : approve ? '승인할까요?' : '왜 거절하는지 알려주세요';
+  const title = tooLate ? (now.status === 'WITHDRAWN' ? '거둔 요청이에요' : '먼저 결정됐어요') : approve ? '승인할까요?' : '왜 거절하는지 알려주세요';
   return (
     // 창은 화면 밖에 따로 떠서, 잠글 때 뒤의 화면과 함께 숨겨지지 않는다
     <Modal visible={!locked} transparent animationType="fade" aria-label={title} onRequestClose={close}>
@@ -119,7 +119,7 @@ function DecisionSheet({ request, decision, onClose }: { request: FamilyRequest;
           {tooLate ? (
             <>
               <ErrorText>
-                {now.status !== 'PENDING' && other
+                {now.status === 'WITHDRAWN' ? `그 사이 ${josa(now.requesterName, '이', '가')} 요청을 거뒀어요.` : now.status !== 'PENDING' && other
                   ? `그 사이 ${josa(other.name, '이', '가')} ${now.status === 'APPROVED' ? '승인' : '거절'}했어요. 내 결정은 저장되지 않았어요.`
                   : '이미 결정한 요청이에요.'}
               </ErrorText>

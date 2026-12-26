@@ -33,12 +33,26 @@ public class DecisionService {
     /** 요청 행을 먼저 잠근 뒤 상태를 확인한다. 승인과 핸들러 실행은 한 트랜잭션이라 함께 성공하거나 함께 취소된다. */
     @Transactional
     public RequestView decide(Member me, Long requestId, Decision decision, String comment) {
-        FamilyRequest request = requests.findByIdForUpdate(requestId).filter(r -> r.isVisibleTo(me))
-                .orElseThrow(() -> new DomainException(Kind.NOT_FOUND, "요청을 찾을 수 없어요."));
+        FamilyRequest request = lock(me, requestId);
         request.decide(me, decision, comment, clock.instant());
         if (request.isApproved()) {
             handlers.get(request.getType()).onApproved(request);
         }
         return RequestView.of(request, me);
+    }
+
+    /** 결정과 같은 행을 잠근다. 거두기와 승인이 동시에 와도 하나만 반영된다. */
+    @Transactional
+    public RequestView withdraw(Member me, Long requestId) {
+        FamilyRequest request = lock(me, requestId);
+        request.withdraw(me);
+        // 스스로 거둔 것이라 새 결과로 알릴 것이 없다
+        requests.markResultSeen(requestId, me.getId(), clock.instant());
+        return RequestView.of(request, me);
+    }
+
+    private FamilyRequest lock(Member me, Long requestId) {
+        return requests.findByIdForUpdate(requestId).filter(r -> r.isVisibleTo(me))
+                .orElseThrow(() -> new DomainException(Kind.NOT_FOUND, "요청을 찾을 수 없어요."));
     }
 }

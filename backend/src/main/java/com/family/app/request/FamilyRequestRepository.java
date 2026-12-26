@@ -40,7 +40,7 @@ interface FamilyRequestRepository extends JpaRepository<FamilyRequest, Long> {
     @Query("""
             select r from FamilyRequest r
             where r.familyId = :familyId and r.status in :statuses
-              and (:seesAll = true or r.requester.id = :memberId
+              and (:seesAll = true or r.openToFamily = true or r.requester.id = :memberId
                    or exists (select 1 from RequestApprover a where a.request = r and a.member.id = :memberId))
             order by case when r.requester.id = :memberId and r.resultSeenAt is null then 0 else 1 end, r.id desc
             """)

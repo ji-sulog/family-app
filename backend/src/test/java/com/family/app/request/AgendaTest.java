@@ -3,6 +3,7 @@ package com.family.app.request;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Future;
@@ -68,6 +69,17 @@ class AgendaTest extends IntegrationTest {
         assertThat(get(MINJUN, "/api/requests")).bodyJson().extractingPath("$").asArray().hasSize(1);
         assertThat(get(SEOYEON, "/api/requests")).bodyJson().extractingPath("$").asArray().isEmpty();
         assertThat(get(SEOYEON, "/api/requests/" + id)).hasStatus(404);
+    }
+
+    @Test
+    void 가족_모두에게_보인_의제는_구성원도_보지만_결정은_고른_사람만_한다() {
+        AgendaSubmit open = new AgendaSubmit(UUID.randomUUID(), "주말에 뭐 먹지", "같이 정하자", Set.of(MINJUN), true, null);
+        Long id = requestService.submit(member(MOM), open).id();
+
+        assertThat(get(SEOYEON, "/api/requests")).bodyJson().extractingPath("$[0].openToFamily").isEqualTo(true);
+        assertThat(get(SEOYEON, "/api/requests/" + id)).hasStatusOk();
+        assertThatThrownBy(decide(SEOYEON, id, Decision.APPROVED)::call).isInstanceOf(DomainException.class);
+        assertThat(get(NEIGHBOR, "/api/requests/" + id)).hasStatus(404);
     }
 
     @Test

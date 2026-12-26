@@ -42,7 +42,7 @@ export function RequestCard({ request: r }: { request: FamilyRequest }) {
   return (
     <View style={styles.card}>
       <Pressable accessibilityRole="link" accessibilityLabel={[r.requesterName, TYPE[r.type].label, what, r.reason,
-          r.status === 'APPROVED' ? '승인' : r.status === 'REJECTED' ? '거절' : mine ? '내 차례' : '기다리는 중', ago(r.createdAt)].join(', ')}
+          r.status === 'APPROVED' ? '승인' : r.status === 'REJECTED' ? '거절' : r.status === 'WITHDRAWN' ? '거둠' : mine ? '내 차례' : '기다리는 중', ago(r.createdAt)].join(', ')}
         onPress={() => router.push(`/request/${r.id}`)}
         style={({ pressed }) => [styles.body, pressed && { opacity: 0.6 }]}>
         <View style={styles.icon}><Ionicons name={TYPE[r.type].icon} size={22} color={colors.ink} /></View>
@@ -50,6 +50,7 @@ export function RequestCard({ request: r }: { request: FamilyRequest }) {
           <View style={styles.top}>
             <Text style={[styles.meta, { flex: 1 }]}>{r.requesterName} · {TYPE[r.type].label} · {ago(r.createdAt)}</Text>
             {r.status === 'PENDING' && <Text style={styles.waiting}>{mine ? '내 차례' : '기다리는 중'}</Text>}
+            {r.status === 'WITHDRAWN' && <Text style={styles.waiting}>거둠</Text>}
           </View>
           <Text style={styles.title}>{what}</Text>
           <Text style={styles.reason} numberOfLines={2}>{r.reason}</Text>
@@ -57,7 +58,7 @@ export function RequestCard({ request: r }: { request: FamilyRequest }) {
           {r.neededBy && r.status === 'PENDING' && <Text style={styles.due}>{dateTime(r.neededBy)}까지 필요해요</Text>}
           {r.type === 'AGENDA' && r.status === 'PENDING' && <Sub>{r.approvers.length}명 중 {done}명 승인</Sub>}
         </View>
-        {r.status !== 'PENDING' && <View style={styles.stamp}><Stamp decision={r.status} size={46} /></View>}
+        {(r.status === 'APPROVED' || r.status === 'REJECTED') && <View style={styles.stamp}><Stamp decision={r.status} size={46} /></View>}
       </Pressable>
       {mine && (
         <View style={styles.actions}>

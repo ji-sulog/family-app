@@ -20,7 +20,7 @@ type Requests = {
   isMyTurn: (r: FamilyRequest) => boolean;
   /** 승인된 요청의 수. 승인되면 용돈과 볼 수 있는 살림이 바뀌므로, 살림 화면은 이 수가 바뀔 때 다시 불러온다. */
   approvedCount: number;
-  /** 반려됐고 아직 다시 올리지 않은 내 요청 */
+  /** 반려됐거나 거뒀고 아직 다시 올리지 않은 내 요청 */
   canRetry: (r: FamilyRequest) => boolean;
 };
 
@@ -66,7 +66,7 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
       if (!old && isMyTurn(r)) toast(`${josa(r.requesterName, '이', '가')} 새 요청을 올렸어요`, 'hello');
       if (old?.status === 'PENDING' && r.status !== 'PENDING' && r.requesterId === me.id) {
         if (r.status === 'APPROVED') toast(`${r.title}, 승인됐어요!`, 'yay');
-        else toast(`${r.title}, 이번엔 거절됐어요`, 'oops');
+        if (r.status === 'REJECTED') toast(`${r.title}, 이번엔 거절됐어요`, 'oops');
       }
     }
   }, [isMyTurn, me.id, toast]);
@@ -126,7 +126,7 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
     waiting: data?.filter((r) => r.requesterId === me.id && r.status === 'PENDING') ?? [],
     approvedCount: data?.filter((r) => r.status === 'APPROVED').length ?? 0,
     canRetry: (r: FamilyRequest) =>
-      r.requesterId === me.id && r.status === 'REJECTED' && !data?.some((next) => next.previousRequestId === r.id),
+      r.requesterId === me.id && (r.status === 'REJECTED' || r.status === 'WITHDRAWN') && !data?.some((next) => next.previousRequestId === r.id),
   }), [data, mine, family, setFamily, error, reload, isMyTurn, me.id]);
 
   return <RequestsContext.Provider value={value}>{children}</RequestsContext.Provider>;

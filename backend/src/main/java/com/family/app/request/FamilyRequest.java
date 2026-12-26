@@ -45,6 +45,8 @@ public class FamilyRequest {
     @JdbcTypeCode(SqlTypes.CHAR)
     private String idempotencyKey;
     private Instant createdAt;
+    /** 가족 모두에게 보이는 의제. 보기만 하고, 결정은 고른 사람만 한다. */
+    private boolean openToFamily;
     /** 결재와 상관없는 값이라 FamilyRequestRepository.markResultSeen으로만 바꾼다. */
     @Column(insertable = false, updatable = false)
     private Instant resultSeenAt;
@@ -106,7 +108,7 @@ public class FamilyRequest {
     }
 
     public static FamilyRequest agenda(Member requester, List<Member> approvers, String title, String reason,
-            FamilyRequest previous, UUID idempotencyKey, Instant now) {
+            boolean openToFamily, FamilyRequest previous, UUID idempotencyKey, Instant now) {
         if (approvers.stream().anyMatch(a -> a.getId().equals(requester.getId()))) {
             throw new DomainException(Kind.INVALID, "나 말고 다른 가족을 골라주세요.");
         }
@@ -114,7 +116,10 @@ public class FamilyRequest {
         if (approvers.stream().anyMatch(a -> !a.hasJoined())) {
             throw new DomainException(Kind.INVALID, "아직 가입하지 않은 가족은 결정할 사람으로 고를 수 없어요.");
         }
-        return new FamilyRequest(RequestType.AGENDA, requester, approvers, title, reason, previous, idempotencyKey, now);
+        FamilyRequest request = new FamilyRequest(
+                RequestType.AGENDA, requester, approvers, title, reason, previous, idempotencyKey, now);
+        request.openToFamily = openToFamily;
+        return request;
     }
 
     /** 반려는 한 명이면 끝난다. 승인은 종류별 조건을 채웠을 때 끝나고, 아직이면 대기로 남는다. */
@@ -134,21 +139,37 @@ public class FamilyRequest {
         }
     }
 
+    /** 올린 사람만, 아무도 결정하지 않았을 때만 거둔다. 이미 승인한 사람의 결정을 없던 일로 만들지 않는다. */
+    public void withdraw(Member member) {
+        if (!isRequestedBy(member)) {
+            throw new DomainException(Kind.FORBIDDEN, "올린 사람만 거둘 수 있어요.");
+        }
+        status.requirePending();
+        if (approvers.stream().anyMatch(a -> a.getDecision() != null)) {
+            throw new DomainException(Kind.CONFLICT, "이미 승인한 사람이 있어서 거둘 수 없어요.");
+        }
+        status = status.changeTo(RequestStatus.WITHDRAWN);
+    }
+
+    private boolean isRequestedBy(Member member) {
+        return requester.getId().equals(member.getId());
+    }
+
     private void requireRetryableBy(Member member, RequestType type) {
-        if (!requester.getId().equals(member.getId()) || this.type != type || status != RequestStatus.REJECTED) {
-            throw new DomainException(Kind.INVALID, "거절된 내 요청만 다시 올릴 수 있어요.");
+        if (!isRequestedBy(member) || this.type != type || !status.canRetry()) {
+            throw new DomainException(Kind.INVALID, "거절됐거나 거둔 내 요청만 다시 올릴 수 있어요.");
         }
     }
 
-    /** 살림지기는 가족의 모든 요청을, 구성원은 자기가 올렸거나 결정할 요청만 본다. */
+    /** 살림지기는 가족의 모든 요청을, 구성원은 자기가 올렸거나 결정할 요청과 모두에게 보인 의제만 본다. */
     public boolean isVisibleTo(Member member) {
         return familyId.equals(member.getFamilyId())
-                && (member.isKeeper() || requester.getId().equals(member.getId())
+                && (member.isKeeper() || openToFamily || isRequestedBy(member)
                         || approvers.stream().anyMatch(a -> a.isFor(member)));
     }
 
     boolean hasNewResultFor(Member member) {
-        return status != RequestStatus.PENDING && resultSeenAt == null && requester.getId().equals(member.getId());
+        return (status == RequestStatus.APPROVED || status == RequestStatus.REJECTED) && resultSeenAt == null && isRequestedBy(member);
     }
 
     public boolean isApproved() {
@@ -177,6 +198,10 @@ public class FamilyRequest {
 
     public RequestStatus getStatus() {
         return status;
+    }
+
+    public boolean isOpenToFamily() {
+        return openToFamily;
     }
 
     public Long getPreviousRequestId() {

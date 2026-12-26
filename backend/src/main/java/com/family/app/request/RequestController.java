@@ -57,6 +57,11 @@ class RequestController {
         return decisionService.decide(me, id, body.decision(), body.comment());
     }
 
+    @PostMapping("/{id}/withdraw")
+    RequestView withdraw(@CurrentMember Member me, @PathVariable Long id) {
+        return decisionService.withdraw(me, id);
+    }
+
     @PostMapping("/{id}/seen")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void markResultSeen(@CurrentMember Member me, @PathVariable Long id) {

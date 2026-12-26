@@ -12,7 +12,7 @@ import { useLoad, useSubmit } from '../../hooks';
 import { useShare, WEB_URL } from '../../share';
 import { colors } from '../../theme';
 
-const STATUS: Record<FamilyRequest['status'], string> = { PENDING: '대기', APPROVED: '승인', REJECTED: '거절' };
+const STATUS: Record<FamilyRequest['status'], string> = { PENDING: '대기', APPROVED: '승인', REJECTED: '거절', WITHDRAWN: '거둠' };
 
 export default function AdminFamily() {
   const { id } = useLocalSearchParams<{ id: string }>();

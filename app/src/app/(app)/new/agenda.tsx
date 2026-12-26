@@ -18,6 +18,7 @@ function Form({ previous }: { previous?: FamilyRequest }) {
   const [title, setTitle] = useDraft('title', previous?.title ?? '');
   const [reason, setReason] = useDraft('reason', previous?.reason ?? '');
   const [approverIds, setApproverIds] = useDraft<number[]>('approverIds', previous?.approvers.map((a) => a.memberId) ?? []);
+  const [openToFamily, setOpenToFamily] = useDraft('openToFamily', previous?.openToFamily ?? false);
   const others = family.data?.filter((m) => m.id !== me.id) ?? [];
   const joined = others.filter((m) => m.joined);
   const notJoined = others.filter((m) => !m.joined);
@@ -29,7 +30,7 @@ function Form({ previous }: { previous?: FamilyRequest }) {
     <RequestForm title={TITLE} sub="집에서 같이 정할 일을 올려요." previous={previous}
       missing={(!title.trim() && '무엇을 정할지 적어주세요.') || (!reason.trim() && '왜 그렇게 하고 싶은지 적어주세요.')
         || (approverIds.length === 0 && '결정할 사람을 골라주세요.')}
-      send={(draft) => api.submitAgenda({ ...draft, title: title.trim(), reason: reason.trim(), approverIds })}
+      send={(draft) => api.submitAgenda({ ...draft, title: title.trim(), reason: reason.trim(), approverIds, openToFamily })}
     >
       <Field label="무엇을 정할까요?" value={title} onChangeText={setTitle} maxLength={100} placeholder="방학에 할머니 댁 가기" />
       <Field label="왜 그렇게 하고 싶어요?" value={reason} onChangeText={setReason} maxLength={500} multiline
@@ -47,6 +48,14 @@ function Form({ previous }: { previous?: FamilyRequest }) {
         </Row>
         <Sub>고른 사람이 모두 승인해야 통과돼요. 한 명이라도 거절하면 끝나요.</Sub>
         {notJoined.length > 0 && <Sub>들어오면 고를 수 있어요: {notJoined.map((m) => m.name).join(', ')}</Sub>}
+      </View>
+      <View style={{ gap: 10 }}>
+        <Label>누구에게 보일까요?</Label>
+        <Row>
+          <Chip label="관계있는 사람만" selected={!openToFamily} onPress={() => setOpenToFamily(false)} />
+          <Chip label="가족 모두" selected={openToFamily} onPress={() => setOpenToFamily(true)} />
+        </Row>
+        <Sub>{openToFamily ? '결정은 고른 사람만 하고, 다른 가족은 보기만 해요.' : '나와 고른 사람, 살림지기만 봐요.'}</Sub>
       </View>
     </RequestForm>
   );

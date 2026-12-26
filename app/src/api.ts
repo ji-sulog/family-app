@@ -32,7 +32,8 @@ export type FamilyRequest = {
   type: 'ALLOWANCE' | 'VISIBILITY' | 'AGENDA';
   title: string;
   reason: string;
-  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  /** WITHDRAWN: 올린 사람이 거뒀다 */
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'WITHDRAWN';
   requesterId: number;
   requesterName: string;
   previousRequestId: number | null;
@@ -40,6 +41,8 @@ export type FamilyRequest = {
   amount: number | null;
   neededBy: string | null;
   approvers: Approver[];
+  /** 가족 모두에게 보이는 의제 */
+  openToFamily: boolean;
   /** 내가 올린 요청이 끝났는데 아직 열어보지 않았다 */
   newResult: boolean;
 };
@@ -193,6 +196,7 @@ export const api = {
     title: string;
     reason: string;
     approverIds: number[];
+    openToFamily: boolean;
     previousRequestId: number | null;
   }) => call<FamilyRequest>('POST', '/api/requests/agenda', body),
   spending: (month: string) => call<Spending>('GET', `/api/spending/${month}`),
@@ -202,6 +206,7 @@ export const api = {
   }) => call<Spending>('PUT', `/api/spending/${month}`, body),
   decide: (id: number, decision: 'APPROVED' | 'REJECTED', comment: string) =>
     call<FamilyRequest>('POST', `/api/requests/${id}/decision`, { decision, comment: comment.trim() || null }),
+  withdraw: (id: number) => call<FamilyRequest>('POST', `/api/requests/${id}/withdraw`),
   letters: (box: LetterBox, before?: number) =>
     call<{ letters: LetterEnvelope[]; hasMore: boolean }>('GET', `/api/letters?box=${box}${before ? `&before=${before}` : ''}`),
   unreadLetters: () => call<UnreadLetters>('GET', '/api/letters/unread'),

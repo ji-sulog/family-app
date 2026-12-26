@@ -50,7 +50,7 @@ class RequestWriter {
         if (approvers.size() != cmd.approverIds().size()) {
             throw new DomainException(Kind.INVALID, "우리 가족만 결정할 사람으로 고를 수 있어요.");
         }
-        return save(FamilyRequest.agenda(requester, approvers, cmd.title(), cmd.reason(),
+        return save(FamilyRequest.agenda(requester, approvers, cmd.title(), cmd.reason(), cmd.openToFamily(),
                 previous(cmd.previousRequestId()), cmd.idempotencyKey(), clock.instant()));
     }
 
@@ -65,9 +65,9 @@ class RequestWriter {
         return members.findByFamilyIdAndRoleOrderById(requester.getFamilyId(), Role.KEEPER);
     }
 
-    /** 거절된 요청을 잠가 두 기기에서 동시에 다시 올려도 하나만 남긴다. */
+    /** 앞 요청을 잠가 두 기기에서 동시에 다시 올려도 하나만 남긴다. */
     private FamilyRequest previous(Long id) {
         return id == null ? null : requests.findByIdForUpdate(id)
-                .orElseThrow(() -> new DomainException(Kind.INVALID, "거절된 내 요청만 다시 올릴 수 있어요."));
+                .orElseThrow(() -> new DomainException(Kind.INVALID, "거절됐거나 거둔 내 요청만 다시 올릴 수 있어요."));
     }
 }
