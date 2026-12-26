@@ -7,7 +7,7 @@ import jakarta.persistence.Id;
 
 import org.springframework.data.domain.Persistable;
 
-/** 아이디와 비밀번호. 가족을 만든 부모에게만 있고, 나머지는 초대 링크로 들어온다. */
+/** 아이디와 비밀번호. 가족을 만든 살림지기에게만 있고, 나머지는 초대 링크로 들어온다. */
 @Entity
 class Account implements Persistable<Long> {
 

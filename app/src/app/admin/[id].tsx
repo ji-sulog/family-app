@@ -81,7 +81,7 @@ function MemberCard({ member: m, loginId, onChange }: { member: Member; loginId?
     <Card>
       <Label>{m.name}</Label>
       <Sub>
-        {m.id}번 · {m.role === 'PARENT' ? '부모' : `자녀 · ${m.visibility === 'FULL' ? '전체 공개' : '공동 지출만'}`}
+        {m.id}번 · {m.role === 'KEEPER' ? '살림지기' : `구성원 · ${m.visibility === 'FULL' ? '전체 공개' : '공동 지출만'}`}
         {m.joinedAt ? ` · ${dateTime(m.joinedAt)}에 들어옴` : ' · 들어온 적 없음'}
         {`\n${loginId ? `아이디 ${loginId}` : '아이디 없음'}`}
       </Sub>
@@ -160,8 +160,8 @@ function SpendingSection({ spending: s, onMonth }: { spending: Spending; onMonth
       <Card>
         <Label>합계 {won(s.total ?? 0)}</Label>
         {s.allowances.map((a) => (
-          <Line key={a.childId} text={`${a.name} 용돈: 정기 ${won(a.regular)} · 승인된 요청 ${won(a.requested)}`}
-            note={changeNote(s.lastChanges.find((c) => c.childId === a.childId), a.regular)} />
+          <Line key={a.memberId} text={`${a.name} 용돈: 정기 ${won(a.regular)} · 승인된 요청 ${won(a.requested)}`}
+            note={changeNote(s.lastChanges.find((c) => c.memberId === a.memberId), a.regular)} />
         ))}
         {s.expenses.map((e) => (
           <Line key={e.category} text={`${e.label}: ${e.amount === null ? '안 적음' : won(e.amount)}`}

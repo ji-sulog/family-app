@@ -32,7 +32,7 @@ const DecideContext = createContext<(request: FamilyRequest, decision: Decision)
 /** 결정하는 창을 연다. */
 export const useDecide = () => useContext(DecideContext);
 
-/** 창을 카드가 아니라 모든 화면 위에 하나만 둔다. 카드에 두면 다른 부모가 먼저 결정했을 때 카드가 자리를 옮기면서 오류까지 사라진다. */
+/** 창을 카드가 아니라 모든 화면 위에 하나만 둔다. 카드에 두면 다른 살림지기가 먼저 결정했을 때 카드가 자리를 옮기면서 오류까지 사라진다. */
 export function DecisionProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState<{ request: FamilyRequest; decision: Decision }>();
   const decide = useCallback((request: FamilyRequest, decision: Decision) => setOpen({ request, decision }), []);

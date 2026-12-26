@@ -32,8 +32,8 @@ export default function FamilyScreen() {
       <LoadState loaded={!!data} error={error} onRetry={reload} />
       {data && (
         <Section title={`가족 ${data.length}명`}>
-          {data.map((m) => <MemberCard key={m.id} member={m} isMe={m.id === me.id} canManage={me.isParent} onChange={setFamily} />)}
-          {me.isParent && <Button kind="plain" icon="person-add-outline" label="가족 등록하기" onPress={() => router.push('/new/member')} />}
+          {data.map((m) => <MemberCard key={m.id} member={m} isMe={m.id === me.id} canManage={me.isKeeper} onChange={setFamily} />)}
+          {me.isKeeper && <Button kind="plain" icon="person-add-outline" label="가족 등록하기" onPress={() => router.push('/new/member')} />}
         </Section>
       )}
       <View style={{ gap: 10 }}>
@@ -43,7 +43,7 @@ export default function FamilyScreen() {
           <>
             <Sub>
               {me.hasPassword ? '다시 들어올 때는 아이디와 비밀번호가 필요해요.'
-                : '다시 들어오려면 우리 집 부모에게 새 초대 링크를 받아야 해요. 잠깐 자리를 비우는 거라면 그냥 닫아도 5분 뒤에 저절로 잠겨요.'}
+                : '다시 들어오려면 우리 집 살림지기에게 새 초대 링크를 받아야 해요. 잠깐 자리를 비우는 거라면 그냥 닫아도 5분 뒤에 저절로 잠겨요.'}
             </Sub>
             <View style={styles.buttons}>
               <Button kind="plain" label="그만두기" disabled={logout.busy} onPress={() => setLeaving(false)} />
@@ -98,11 +98,11 @@ function MemberCard({ member: m, isMe, canManage, onChange }: {
         <Avatar id={m.id} name={m.name} joined={m.joined} />
         <View style={{ flex: 1 }}>
           <Text style={styles.name}>{m.name}{isMe ? ' (나)' : ''}</Text>
-          <Sub>{m.role === 'PARENT' ? '부모' : '자녀'}{!m.joined ? ' · 아직 들어오지 않았어요' : m.joinedAt && !isMe ? ` · ${dateTime(m.joinedAt)}에 들어옴` : ''}</Sub>
+          <Sub>{m.role === 'KEEPER' ? '살림지기' : '구성원'}{!m.joined ? ' · 아직 들어오지 않았어요' : m.joinedAt && !isMe ? ` · ${dateTime(m.joinedAt)}에 들어옴` : ''}</Sub>
         </View>
       </View>
 
-      {canManage && m.role === 'CHILD' && (
+      {canManage && m.role === 'MEMBER' && (
         <View style={{ gap: 10 }}>
           <Label>살림을 어디까지 보여줄까요?</Label>
           <Row>

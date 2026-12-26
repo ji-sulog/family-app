@@ -5,12 +5,12 @@ export type Visibility = 'SHARED_ONLY' | 'FULL';
 export type Member = {
   id: number;
   name: string;
-  role: 'PARENT' | 'CHILD';
-  /** 부모가 등록만 해두고 아직 가입하지 않았으면 false */
+  role: 'KEEPER' | 'MEMBER';
+  /** 살림지기가 등록만 해두고 아직 가입하지 않았으면 false */
   joined: boolean;
-  /** 마지막으로 초대 링크로 들어온 때. 부모에게만 알려준다. */
+  /** 마지막으로 초대 링크로 들어온 때. 살림지기에게만 알려준다. */
   joinedAt: string | null;
-  /** 부모가 볼 때 자녀에게만 있다. */
+  /** 살림지기가 볼 때 구성원에게만 있다. */
   visibility: Visibility | null;
   recommendedVisibility: Visibility | null;
 };
@@ -48,14 +48,14 @@ export type Spending = {
   month: string;
   visibility: Visibility | null;
   expenses: { category: string; label: string; amount: number | null }[];
-  allowances: { childId: number; name: string; regular: number; requested: number }[];
+  allowances: { memberId: number; name: string; regular: number; requested: number }[];
   total: number | null;
-  /** 칸마다 마지막으로 고친 기록. 부모에게만 온다. */
+  /** 칸마다 마지막으로 고친 기록. 살림지기에게만 온다. */
   lastChanges: LastChange[];
 };
 
-/** category나 childId(정기 용돈) 중 하나로 칸이 정해진다. before가 null이면 처음 적은 것 */
-export type LastChange = { category: string | null; childId: number | null; by: string; before: number | null; at: string };
+/** category나 memberId(정기 용돈) 중 하나로 칸이 정해진다. before가 null이면 처음 적은 것 */
+export type LastChange = { category: string | null; memberId: number | null; by: string; before: number | null; at: string };
 
 /** seen: 고치기 전에 본 금액, amount: 새 금액. null은 적지 않은 것 */
 export type SpendingChange = { seen: number | null; amount: number | null };
@@ -88,7 +88,7 @@ export type Photo = {
   width: number;
   height: number;
   uploadedAt: string;
-  /** 올린 사람과 부모만 지운다. */
+  /** 올린 사람과 살림지기만 지운다. */
   canDelete: boolean;
 };
 
@@ -184,8 +184,8 @@ export const api = {
     neededBy: string | null;
     previousRequestId: number | null;
   }) => call<FamilyRequest>('POST', '/api/requests/allowance', body),
-  changeVisibility: (childId: number, visibility: Visibility) =>
-    call<Member[]>('PUT', `/api/members/${childId}/visibility`, { visibility }),
+  changeVisibility: (memberId: number, visibility: Visibility) =>
+    call<Member[]>('PUT', `/api/members/${memberId}/visibility`, { visibility }),
   submitVisibility: (body: { idempotencyKey: string; reason: string; previousRequestId: number | null }) =>
     call<FamilyRequest>('POST', '/api/requests/visibility', body),
   submitAgenda: (body: {

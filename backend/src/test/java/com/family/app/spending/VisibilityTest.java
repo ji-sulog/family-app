@@ -47,7 +47,7 @@ class VisibilityTest extends IntegrationTest {
     }
 
     @Test
-    void 공동_지출만_보는_자녀의_응답에는_나머지_카테고리와_합계와_형제_용돈이_없다() throws Exception {
+    void 공동_지출만_보는_구성원의_응답에는_나머지_카테고리와_합계와_형제_용돈이_없다() throws Exception {
         String body = json(SEOYEON);
 
         assertThat(JsonPath.<java.util.List<String>>read(body, "$.expenses[*].category"))
@@ -58,7 +58,7 @@ class VisibilityTest extends IntegrationTest {
     }
 
     @Test
-    void 전체_공개인_자녀는_모든_카테고리를_보지만_합계에_형제_용돈은_섞이지_않는다() throws Exception {
+    void 전체_공개인_구성원은_모든_카테고리를_보지만_합계에_형제_용돈은_섞이지_않는다() throws Exception {
         String body = json(MINJUN);
 
         assertThat(JsonPath.<java.util.List<?>>read(body, "$.expenses")).hasSize(ExpenseCategory.values().length);
@@ -110,7 +110,7 @@ class VisibilityTest extends IntegrationTest {
     }
 
     @Test
-    void 공개_범위는_같은_가족의_부모만_바꾼다() throws Exception {
+    void 공개_범위는_같은_가족의_살림지기만_바꾼다() throws Exception {
         String full = "{\"visibility\": \"FULL\"}";
         assertThat(put(SEOYEON, "/api/members/4/visibility", full)).hasStatus(403);
         assertThat(put(NEIGHBOR, "/api/members/4/visibility", full)).hasStatus(404);
@@ -125,7 +125,7 @@ class VisibilityTest extends IntegrationTest {
     }
 
     @Test
-    void 형제의_공개_범위는_자녀에게_알려주지_않는다() {
+    void 형제의_공개_범위는_구성원에게_알려주지_않는다() {
         assertThat(get(MOM, "/api/members")).bodyJson().extractingPath("$[2].visibility").isEqualTo("FULL");
         assertThat(get(SEOYEON, "/api/members")).bodyJson().extractingPath("$[2].visibility").isNull();
     }

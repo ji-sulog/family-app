@@ -78,31 +78,31 @@ public class FamilyRequest {
         approvers.forEach(member -> this.approvers.add(new RequestApprover(this, member)));
     }
 
-    public static FamilyRequest allowance(Member child, List<Member> parents, String reason, long amount,
+    public static FamilyRequest allowance(Member requester, List<Member> keepers, String reason, long amount,
             Instant neededBy, FamilyRequest previous, UUID idempotencyKey, Instant now) {
-        if (child.isParent()) {
-            throw new DomainException(Kind.FORBIDDEN, "용돈은 자녀만 요청할 수 있어요.");
+        if (requester.isKeeper()) {
+            throw new DomainException(Kind.FORBIDDEN, "용돈은 구성원만 요청할 수 있어요.");
         }
         // 화면을 열어둔 사이 조금 지난 시각은 받아준다
         if (neededBy != null && (neededBy.isBefore(now.minus(1, ChronoUnit.DAYS)) || neededBy.isAfter(now.plus(366, ChronoUnit.DAYS)))) {
             throw new DomainException(Kind.INVALID, "언제까지 필요한지 다시 골라주세요.");
         }
         FamilyRequest request = new FamilyRequest(
-                RequestType.ALLOWANCE, child, parents, "용돈 요청", reason, previous, idempotencyKey, now);
+                RequestType.ALLOWANCE, requester, keepers, "용돈 요청", reason, previous, idempotencyKey, now);
         request.allowance = new AllowanceRequest(request, amount, neededBy);
         return request;
     }
 
-    public static FamilyRequest visibility(Member child, List<Member> parents, String reason,
+    public static FamilyRequest visibility(Member requester, List<Member> keepers, String reason,
             FamilyRequest previous, UUID idempotencyKey, Instant now) {
-        if (child.isParent()) {
-            throw new DomainException(Kind.FORBIDDEN, "공개 범위는 자녀만 요청할 수 있어요.");
+        if (requester.isKeeper()) {
+            throw new DomainException(Kind.FORBIDDEN, "공개 범위는 구성원만 요청할 수 있어요.");
         }
-        if (child.seesAllSpending()) {
+        if (requester.seesAllSpending()) {
             throw new DomainException(Kind.INVALID, "이미 전체 공개로 보고 있어요.");
         }
         return new FamilyRequest(
-                RequestType.VISIBILITY, child, parents, "모든 지출 보기", reason, previous, idempotencyKey, now);
+                RequestType.VISIBILITY, requester, keepers, "모든 지출 보기", reason, previous, idempotencyKey, now);
     }
 
     public static FamilyRequest agenda(Member requester, List<Member> approvers, String title, String reason,
@@ -140,10 +140,10 @@ public class FamilyRequest {
         }
     }
 
-    /** 부모는 가족의 모든 요청을, 자녀는 자기가 올렸거나 결정할 요청만 본다. */
+    /** 살림지기는 가족의 모든 요청을, 구성원은 자기가 올렸거나 결정할 요청만 본다. */
     public boolean isVisibleTo(Member member) {
         return familyId.equals(member.getFamilyId())
-                && (member.isParent() || requester.getId().equals(member.getId())
+                && (member.isKeeper() || requester.getId().equals(member.getId())
                         || approvers.stream().anyMatch(a -> a.isFor(member)));
     }
 

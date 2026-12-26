@@ -103,7 +103,7 @@ class PhotoTest extends IntegrationTest {
     }
 
     @Test
-    void 올린_사람과_부모만_지울_수_있고_지우면_그림도_남지_않는다() throws Exception {
+    void 올린_사람과_살림지기만_지울_수_있고_지우면_그림도_남지_않는다() throws Exception {
         long moms = upload(MOM, "");
         long minjuns = upload(MINJUN, "");
         assertThat(delete(MINJUN, moms)).hasStatus(403);

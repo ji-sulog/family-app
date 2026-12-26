@@ -15,23 +15,23 @@ import { colors } from '../../../theme';
 import { Text } from '../../../components/Text';
 
 const RULE = {
-  ALLOWANCE: '부모님 중 한 분이 승인하면 통과돼요.',
-  VISIBILITY: '부모님 중 한 분이 승인하면 바로 넓어져요.',
+  ALLOWANCE: '살림지기 한 명이 승인하면 통과돼요.',
+  VISIBILITY: '살림지기 한 명이 승인하면 바로 넓어져요.',
   AGENDA: '고른 사람이 모두 승인해야 통과돼요. 한 명이라도 거절하면 끝나요.',
 };
-const APPROVED_FOR_PARENT = {
+const APPROVED_FOR_KEEPER = {
   VISIBILITY: '이제 가족의 모든 지출을 함께 봐요.',
   AGENDA: '모두 같은 마음이네요.',
 };
-const APPROVED_FOR_CHILD = {
-  ...APPROVED_FOR_PARENT,
+const APPROVED_FOR_MEMBER = {
+  ...APPROVED_FOR_KEEPER,
   VISIBILITY: '이제 모든 지출을 볼 수 있어요.',
 };
-/** 앱은 돈을 옮기지 않는다. 부모가 둘이면 서로 보낸 줄 알 수 있어서, 승인한 사람이 보낸다고 이름을 적는다. */
-function approvedText(r: FamilyRequest, me: { id: number; isParent: boolean }) {
-  if (r.type !== 'ALLOWANCE') return (me.isParent ? APPROVED_FOR_PARENT : APPROVED_FOR_CHILD)[r.type];
+/** 앱은 돈을 옮기지 않는다. 살림지기가 둘이면 서로 보낸 줄 알 수 있어서, 승인한 사람이 보낸다고 이름을 적는다. */
+function approvedText(r: FamilyRequest, me: { id: number; isKeeper: boolean }) {
+  if (r.type !== 'ALLOWANCE') return (me.isKeeper ? APPROVED_FOR_KEEPER : APPROVED_FOR_MEMBER)[r.type];
   const approver = r.approvers.find((a) => a.decision === 'APPROVED')!;
-  if (!me.isParent) return `승인한 달의 내 용돈에 더해졌어요. 돈은 승인한 ${josa(approver.name, '이', '가')} 따로 보내주실 거예요.`;
+  if (!me.isKeeper) return `승인한 달의 내 용돈에 더해졌어요. 돈은 승인한 ${josa(approver.name, '이', '가')} 따로 보내주실 거예요.`;
   return `승인한 달의 용돈에 더해졌어요. ${approver.memberId === me.id ? '돈은 승인한 내가 쓰던 앱에서 보내주면 돼요.'
     : `돈은 승인한 ${josa(approver.name, '이', '가')} 보낼 차례예요.`}`;
 }

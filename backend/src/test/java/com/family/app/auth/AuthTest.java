@@ -45,11 +45,11 @@ class AuthTest extends IntegrationTest {
     }
 
     @Test
-    void 가족을_만들면_첫_부모로_로그인된다() {
+    void 가족을_만들면_첫_살림지기로_로그인된다() {
         Cookie session = createFamily("mom_new");
 
         assertThat(me(session)).hasStatusOk().bodyJson().extractingPath("$.familyName").isEqualTo("새 가족");
-        assertThat(me(session)).bodyJson().extractingPath("$.role").isEqualTo("PARENT");
+        assertThat(me(session)).bodyJson().extractingPath("$.role").isEqualTo("KEEPER");
         assertThat(me(session)).bodyJson().extractingPath("$.hasPassword").isEqualTo(true);
         String hash = jdbc.queryForObject("SELECT password_hash FROM account", String.class);
         assertThat(hash).startsWith("$2").doesNotContain(PASSWORD);
@@ -77,7 +77,7 @@ class AuthTest extends IntegrationTest {
         assertThat(join(token)).hasStatus(400);
     }
 
-    /** 부모가 자녀의 새 링크를 직접 열면 그 자녀가 되어 편지도 읽는다. 막을 수는 없어서 본인이 알 수 있게 한다. */
+    /** 살림지기가 구성원의 새 링크를 직접 열면 그 구성원이 되어 편지도 읽는다. 막을 수는 없어서 본인이 알 수 있게 한다. */
     @Test
     void 링크를_열면_그_자리에_마지막으로_들어온_때를_알려준다() {
         Cookie mom = createFamily("mom_new");
@@ -131,7 +131,7 @@ class AuthTest extends IntegrationTest {
     }
 
     @RepeatedTest(5)
-    void 부모_둘이_동시에_링크를_만들면_먼저_만든_링크가_살아남는다() throws Exception {
+    void 살림지기_둘이_동시에_링크를_만들면_먼저_만든_링크가_살아남는다() throws Exception {
         Cookie mom = createFamily("mom_new");
         long child = registerChild(mom);
         long dad = registerDad(mom);
@@ -179,7 +179,7 @@ class AuthTest extends IntegrationTest {
     }
 
     @Test
-    void 초대는_부모가_우리_가족의_다른_사람에게만_한다() {
+    void 초대는_살림지기가_우리_가족의_다른_사람에게만_한다() {
         long child = registerChild(createFamily("mom_new"));
 
         assertThat(post(MOM, "/api/members/" + child + "/invitation", "")).hasStatus(404);
@@ -189,7 +189,7 @@ class AuthTest extends IntegrationTest {
     }
 
     @Test
-    void 들어온_때는_부모에게만_알려준다() {
+    void 들어온_때는_살림지기에게만_알려준다() {
         assertThat(get(MOM, "/api/members")).bodyJson().extractingPath("$[2].joinedAt").isNotNull();
         assertThat(get(MINJUN, "/api/members")).bodyJson().extractingPath("$[0].joinedAt").isNull();
     }
@@ -288,7 +288,7 @@ class AuthTest extends IntegrationTest {
     }
 
     @Test
-    void 로그아웃시킨_부모가_만들어_둔_링크도_함께_못_쓰게_된다() {
+    void 로그아웃시킨_살림지기가_만들어_둔_링크도_함께_못_쓰게_된다() {
         Cookie mom = createFamily("mom_new");
         long child = registerChild(mom);
         long dad = registerDad(mom);
@@ -306,7 +306,7 @@ class AuthTest extends IntegrationTest {
     }
 
     @RepeatedTest(5)
-    void 부모_둘이_동시에_서로를_로그아웃시키면_한_명만_성공한다() throws Exception {
+    void 살림지기_둘이_동시에_서로를_로그아웃시키면_한_명만_성공한다() throws Exception {
         Cookie mom = createFamily("mom_new");
         long dad = registerDad(mom);
         long momId = idOf(mom);
@@ -336,7 +336,7 @@ class AuthTest extends IntegrationTest {
         assertThat(mvc.get().uri("/api/me").cookie(mom).header("X-Acting-As", momId)).hasStatusOk();
         assertThat(mvc.get().uri("/api/requests").cookie(mom).header("X-Acting-As", MOM)).hasStatus(412);
         assertThat(mvc.post().uri("/api/members").cookie(mom).header("X-Acting-As", MOM).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"name\":\"동생\",\"role\":\"PARENT\"}")).hasStatus(412);
+                .content("{\"name\":\"동생\",\"role\":\"KEEPER\"}")).hasStatus(412);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM member WHERE id > 5", Integer.class)).isEqualTo(1);
     }
 
@@ -415,7 +415,7 @@ class AuthTest extends IntegrationTest {
     }
 
     @Test
-    void 비밀번호까지_잊은_부모는_새_링크로_들어와_잠깐_동안_새로_정할_수_있다() {
+    void 비밀번호까지_잊은_살림지기는_새_링크로_들어와_잠깐_동안_새로_정할_수_있다() {
         Cookie mom = createFamily("mom_new");
         Cookie dad = session(join(invite(mom, registerDad(mom))));
 
@@ -509,11 +509,11 @@ class AuthTest extends IntegrationTest {
     }
 
     @Test
-    void 자녀는_가족을_등록할_수_없고_자녀_등록에는_생년월일이_필요하다() {
-        assertThat(post(MINJUN, "/api/members", "{\"name\":\"동생\",\"role\":\"CHILD\",\"birthDate\":\"2020-01-01\"}")).hasStatus(403);
-        assertThat(post(MOM, "/api/members", "{\"name\":\"동생\",\"role\":\"CHILD\"}")).hasStatus(400);
-        assertThat(post(MOM, "/api/members", "{\"name\":\"동생\",\"role\":\"CHILD\",\"birthDate\":\"2999-01-01\"}")).hasStatus(400);
-        assertThat(post(MOM, "/api/members", "{\"name\":\" 민준 \",\"role\":\"CHILD\",\"birthDate\":\"2020-01-01\"}")).hasStatus(409);
+    void 구성원은_가족을_등록할_수_없고_구성원_등록에는_생년월일이_필요하다() {
+        assertThat(post(MINJUN, "/api/members", "{\"name\":\"동생\",\"role\":\"MEMBER\",\"birthDate\":\"2020-01-01\"}")).hasStatus(403);
+        assertThat(post(MOM, "/api/members", "{\"name\":\"동생\",\"role\":\"MEMBER\"}")).hasStatus(400);
+        assertThat(post(MOM, "/api/members", "{\"name\":\"동생\",\"role\":\"MEMBER\",\"birthDate\":\"2999-01-01\"}")).hasStatus(400);
+        assertThat(post(MOM, "/api/members", "{\"name\":\" 민준 \",\"role\":\"MEMBER\",\"birthDate\":\"2020-01-01\"}")).hasStatus(409);
     }
 
     @Test
@@ -551,27 +551,27 @@ class AuthTest extends IntegrationTest {
         return session(result);
     }
 
-    private long registerChild(Cookie parent) {
-        MvcTestResult result = mvc.post().uri("/api/members").cookie(parent).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"name\":\"새 아이\",\"role\":\"CHILD\",\"birthDate\":\"2016-03-01\"}").exchange();
+    private long registerChild(Cookie keeper) {
+        MvcTestResult result = mvc.post().uri("/api/members").cookie(keeper).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"새 아이\",\"role\":\"MEMBER\",\"birthDate\":\"2016-03-01\"}").exchange();
         assertThat(result).hasStatusOk();
-        List<Integer> ids = JsonPath.read(body(result), "$[?(@.role == 'CHILD')].id");
+        List<Integer> ids = JsonPath.read(body(result), "$[?(@.role == 'MEMBER')].id");
         return ids.getFirst();
     }
 
-    private String invite(Cookie parent, long memberId) {
-        MvcTestResult result = mvc.post().uri("/api/members/" + memberId + "/invitation?replace=true").cookie(parent).exchange();
+    private String invite(Cookie keeper, long memberId) {
+        MvcTestResult result = mvc.post().uri("/api/members/" + memberId + "/invitation?replace=true").cookie(keeper).exchange();
         assertThat(result).hasStatusOk();
         return JsonPath.read(body(result), "$.token");
     }
 
-    private MvcTestResult requestInvitation(Cookie parent, long memberId) {
-        return mvc.post().uri("/api/members/" + memberId + "/invitation").cookie(parent).exchange();
+    private MvcTestResult requestInvitation(Cookie keeper, long memberId) {
+        return mvc.post().uri("/api/members/" + memberId + "/invitation").cookie(keeper).exchange();
     }
 
-    private long registerDad(Cookie parent) {
-        assertThat(mvc.post().uri("/api/members").cookie(parent).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"name\":\"새 아빠\",\"role\":\"PARENT\"}")).hasStatusOk();
+    private long registerDad(Cookie keeper) {
+        assertThat(mvc.post().uri("/api/members").cookie(keeper).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"새 아빠\",\"role\":\"KEEPER\"}")).hasStatusOk();
         return jdbc.queryForObject("SELECT max(id) FROM member", Long.class);
     }
 
@@ -630,8 +630,8 @@ class AuthTest extends IntegrationTest {
         sessions.save(session);
     }
 
-    private Object joinedAt(Cookie parent, long memberId) {
-        List<Object> found = JsonPath.read(body(mvc.get().uri("/api/members").cookie(parent).exchange()),
+    private Object joinedAt(Cookie keeper, long memberId) {
+        List<Object> found = JsonPath.read(body(mvc.get().uri("/api/members").cookie(keeper).exchange()),
                 "$[?(@.id == " + memberId + ")].joinedAt");
         return found.getFirst();
     }

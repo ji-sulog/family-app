@@ -15,7 +15,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 
-/** 살림 칸 하나를 고친 기록. 칸은 category나 childId(정기 용돈) 중 하나로 정해진다. */
+/** 살림 칸 하나를 고친 기록. 칸은 category나 memberId(정기 용돈) 중 하나로 정해진다. */
 @Entity
 class SpendingChange {
 
@@ -27,7 +27,7 @@ class SpendingChange {
     private String expenseMonth;
     @Enumerated(EnumType.STRING)
     private ExpenseCategory category;
-    private Long childId;
+    private Long memberId;
     private Long changedBy;
     private Long beforeAmount;
     private Instant changedAt;
@@ -35,11 +35,11 @@ class SpendingChange {
     protected SpendingChange() {
     }
 
-    SpendingChange(Member by, YearMonth month, ExpenseCategory category, Long childId, Long beforeAmount, Instant now) {
+    SpendingChange(Member by, YearMonth month, ExpenseCategory category, Long memberId, Long beforeAmount, Instant now) {
         this.familyId = by.getFamilyId();
         this.expenseMonth = month.toString();
         this.category = category;
-        this.childId = childId;
+        this.memberId = memberId;
         this.changedBy = by.getId();
         this.beforeAmount = beforeAmount;
         this.changedAt = now;

@@ -44,7 +44,7 @@ public class SpendingService {
 
     @Transactional(readOnly = true)
     SpendingView view(Member me, YearMonth month) {
-        if (me.isParent()) {
+        if (me.isKeeper()) {
             return all(me.getFamilyId(), month);
         }
         requireSupported(month);
@@ -57,7 +57,7 @@ public class SpendingService {
         return new SpendingView(month, me.getVisibility(), visible, visibleAllowances, total, List.of());
     }
 
-    /** 부모가 보는 것과 같은 한 집의 살림. 누가 보는지는 부르는 쪽이 확인한다. */
+    /** 살림지기가 보는 것과 같은 한 집의 살림. 누가 보는지는 부르는 쪽이 확인한다. */
     @Transactional(readOnly = true)
     public SpendingView everything(Long familyId, YearMonth month) {
         return all(familyId, month);
@@ -66,7 +66,7 @@ public class SpendingService {
     private SpendingView all(Long familyId, YearMonth month) {
         requireSupported(month);
         List<SpendingView.Expense> expenses = expenses(familyId, month, Arrays.asList(ExpenseCategory.values()));
-        List<SpendingView.Allowance> allowances = allowances(children(familyId), month);
+        List<SpendingView.Allowance> allowances = allowances(receivers(familyId), month);
         return new SpendingView(month, null, expenses, allowances, total(expenses, allowances),
                 changes.findLast(familyId, month.toString()));
     }
@@ -74,10 +74,10 @@ public class SpendingService {
     @Transactional
     void update(Member me, YearMonth month, SpendingUpdate update) {
         requireSupported(month);
-        me.requireParent("살림은 부모만 적을 수 있어요.");
-        List<Member> children = children(me.getFamilyId());
-        if (!children.stream().map(Member::getId).collect(Collectors.toSet()).containsAll(update.regularAllowances().keySet())) {
-            throw new DomainException(Kind.INVALID, "우리 집 자녀에게만 용돈을 적을 수 있어요.");
+        me.requireKeeper("살림은 살림지기만 적을 수 있어요.");
+        List<Member> receivers = receivers(me.getFamilyId());
+        if (!receivers.stream().map(Member::getId).collect(Collectors.toSet()).containsAll(update.regularAllowances().keySet())) {
+            throw new DomainException(Kind.INVALID, "우리 집 구성원에게만 용돈을 적을 수 있어요.");
         }
         // 우리 집의 저장을 한 번에 하나씩 처리한다. 아직 없는 줄은 잠글 수 없어서 가족을 잠근다
         families.findByIdForUpdate(me.getFamilyId());
@@ -91,12 +91,12 @@ public class SpendingService {
                 expenses.upsert(me.getFamilyId(), month.toString(), now.category().name(), change.amount());
             }
         }
-        for (SpendingView.Allowance now : allowances(children, month)) {
-            Change change = update.regularAllowances().get(now.childId());
+        for (SpendingView.Allowance now : allowances(receivers, month)) {
+            Change change = update.regularAllowances().get(now.memberId());
             if (change != null) {
                 requireUnchanged(now.name() + " 용돈", now.regular(), orZero(change.seen()), orZero(change.amount()));
-                record(me, month, null, now.childId(), now.regular(), orZero(change.amount()));
-                allowances.upsertRegular(now.childId(), month.toString(), orZero(change.amount()));
+                record(me, month, null, now.memberId(), now.regular(), orZero(change.amount()));
+                allowances.upsertRegular(now.memberId(), month.toString(), orZero(change.amount()));
             }
         }
     }
@@ -104,15 +104,15 @@ public class SpendingService {
     /** 이미 같은 금액이면 답을 못 받아 다시 보낸 것일 수 있으므로 받아준다. */
     private static void requireUnchanged(String label, Long now, Long seen, Long amount) {
         if (!Objects.equals(now, seen) && !Objects.equals(now, amount)) {
-            throw new DomainException(Kind.CONFLICT, "그 사이 다른 부모가 %s 칸을 %s으로 고쳤어요. 그래도 내가 적은 대로 바꾸려면 한 번 더 저장해주세요."
+            throw new DomainException(Kind.CONFLICT, "그 사이 다른 살림지기가 %s 칸을 %s으로 고쳤어요. 그래도 내가 적은 대로 바꾸려면 한 번 더 저장해주세요."
                     .formatted(label, now == null ? "빈칸" : "%,d원".formatted(now)));
         }
     }
 
     /** 같은 금액을 다시 보낸 것은 고친 것이 아니므로 남기지 않는다. */
-    private void record(Member me, YearMonth month, ExpenseCategory category, Long childId, Long before, Long after) {
+    private void record(Member me, YearMonth month, ExpenseCategory category, Long memberId, Long before, Long after) {
         if (!Objects.equals(before, after)) {
-            changes.save(new SpendingChange(me, month, category, childId, before, clock.instant()));
+            changes.save(new SpendingChange(me, month, category, memberId, before, clock.instant()));
         }
     }
 
@@ -127,13 +127,13 @@ public class SpendingService {
         return categories.stream().map(c -> new SpendingView.Expense(c, c.label(), amounts.get(c))).toList();
     }
 
-    private List<SpendingView.Allowance> allowances(List<Member> children, YearMonth month) {
+    private List<SpendingView.Allowance> allowances(List<Member> receivers, YearMonth month) {
         Map<Long, MonthlyAllowance> sums = allowances
-                .sumByChild(children.stream().map(Member::getId).toList(), month.toString()).stream()
-                .collect(Collectors.toMap(MonthlyAllowance::childId, Function.identity()));
-        return children.stream().map(child -> {
-            MonthlyAllowance sum = sums.getOrDefault(child.getId(), new MonthlyAllowance(child.getId(), 0L, 0L));
-            return new SpendingView.Allowance(child.getId(), child.getName(), sum.regular(), sum.requested());
+                .sumByMember(receivers.stream().map(Member::getId).toList(), month.toString()).stream()
+                .collect(Collectors.toMap(MonthlyAllowance::memberId, Function.identity()));
+        return receivers.stream().map(receiver -> {
+            MonthlyAllowance sum = sums.getOrDefault(receiver.getId(), new MonthlyAllowance(receiver.getId(), 0L, 0L));
+            return new SpendingView.Allowance(receiver.getId(), receiver.getName(), sum.regular(), sum.requested());
         }).toList();
     }
 
@@ -142,8 +142,8 @@ public class SpendingService {
                 + allowances.stream().mapToLong(SpendingView.Allowance::sum).sum();
     }
 
-    private List<Member> children(Long familyId) {
-        return members.findByFamilyIdAndRoleOrderById(familyId, Role.CHILD);
+    private List<Member> receivers(Long familyId) {
+        return members.findByFamilyIdAndRoleOrderById(familyId, Role.MEMBER);
     }
 
     private static void requireSupported(YearMonth month) {

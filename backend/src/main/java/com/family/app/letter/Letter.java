@@ -76,7 +76,7 @@ public class Letter {
         return new DomainException(Kind.INVALID, "받은 편지에만 답장할 수 있어요.");
     }
 
-    /** 가족인지, 부모인지는 보지 않는다. */
+    /** 가족인지, 살림지기인지는 보지 않는다. */
     boolean isReadableBy(Member member) {
         return isSentBy(member) || isReceivedBy(member);
     }

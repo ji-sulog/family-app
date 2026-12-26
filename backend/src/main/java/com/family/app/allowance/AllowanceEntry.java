@@ -17,7 +17,7 @@ public class AllowanceEntry {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-    private Long childId;
+    private Long memberId;
     private Long requestId;
     @JdbcTypeCode(SqlTypes.CHAR)
     private String expenseMonth;
@@ -26,8 +26,8 @@ public class AllowanceEntry {
     protected AllowanceEntry() {
     }
 
-    AllowanceEntry(Long childId, Long requestId, YearMonth month, long amount) {
-        this.childId = childId;
+    AllowanceEntry(Long memberId, Long requestId, YearMonth month, long amount) {
+        this.memberId = memberId;
         this.requestId = requestId;
         this.expenseMonth = month.toString();
         this.amount = amount;

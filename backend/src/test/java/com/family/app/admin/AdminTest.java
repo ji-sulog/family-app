@@ -195,7 +195,7 @@ class AdminTest extends IntegrationTest {
     }
 
     @Test
-    void 가족을_열면_부모가_보는_것이_모두_보이고_기록이_남는다() {
+    void 가족을_열면_살림지기가_보는_것이_모두_보이고_기록이_남는다() {
         long request = submitAllowance();
         assertThat(post(MOM, "/api/requests/" + request + "/decision", "{\"decision\":\"APPROVED\",\"comment\":\"그래\"}")).hasStatusOk();
         String month = java.time.YearMonth.now(java.time.ZoneId.of("Asia/Seoul")).toString();
@@ -306,7 +306,7 @@ class AdminTest extends IntegrationTest {
         Cookie mom = createFamily();
         long momId = idOf(mom);
         assertThat(mvc.post().uri("/api/members").cookie(mom).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"name\":\"새 아빠\",\"role\":\"PARENT\"}")).hasStatusOk();
+                .content("{\"name\":\"새 아빠\",\"role\":\"KEEPER\"}")).hasStatusOk();
         long dad = momId + 1;
         String linkForDad = token(as(mom, HttpMethod.POST, "/api/members/" + dad + "/invitation"));
 
@@ -323,7 +323,7 @@ class AdminTest extends IntegrationTest {
     }
 
     @Test
-    void 관리자가_만든_링크가_있으면_부모에게_만든_사람_없이_알려준다() {
+    void 관리자가_만든_링크가_있으면_살림지기에게_만든_사람_없이_알려준다() {
         Cookie admin = admin();
         assertThat(as(admin, HttpMethod.POST, "/api/admin/members/" + MINJUN + "/invitation")).hasStatusOk();
 
@@ -342,7 +342,7 @@ class AdminTest extends IntegrationTest {
         Cookie mom = createFamily();
         long momId = idOf(mom);
         assertThat(mvc.post().uri("/api/members").cookie(mom).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"name\":\"새 아빠\",\"role\":\"PARENT\"}")).hasStatusOk();
+                .content("{\"name\":\"새 아빠\",\"role\":\"KEEPER\"}")).hasStatusOk();
         String linkForDad = token(as(mom, HttpMethod.POST, "/api/members/" + (momId + 1) + "/invitation"));
 
         assertThat(as(admin, HttpMethod.POST, "/api/admin/members/" + momId + "/logout")).hasStatus(204);
@@ -380,7 +380,7 @@ class AdminTest extends IntegrationTest {
     }
 
     @RepeatedTest(5)
-    void 관리자와_부모가_동시에_링크를_만들면_먼저_만든_링크가_살아남는다() throws Exception {
+    void 관리자와_살림지기가_동시에_링크를_만들면_먼저_만든_링크가_살아남는다() throws Exception {
         Cookie admin = admin();
         var results = together(() -> as(admin, HttpMethod.POST, "/api/admin/members/" + MINJUN + "/invitation"),
                 () -> post(MOM, "/api/members/" + MINJUN + "/invitation", ""));
@@ -439,7 +439,7 @@ class AdminTest extends IntegrationTest {
                 .content("{\"token\":\"%s\",\"pin\":\"2580\"}".formatted(token)).exchange();
     }
 
-    /** 부모 한 명뿐인 새 가족을 만들고 그 부모로 로그인한다. */
+    /** 살림지기 한 명뿐인 새 가족을 만들고 그 살림지기로 로그인한다. */
     private Cookie createFamily() {
         MvcTestResult created = mvc.post().uri("/api/auth/families").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"familyName\":\"새 가족\",\"name\":\"새 엄마\",\"loginId\":\"mom_new\",\"password\":\"right-pass1\",\"pin\":\"2580\"}").exchange();
@@ -448,7 +448,7 @@ class AdminTest extends IntegrationTest {
     }
 
     private long registerChild(String name) {
-        assertThat(post(MOM, "/api/members", "{\"name\":\"%s\",\"role\":\"CHILD\",\"birthDate\":\"2018-03-01\"}".formatted(name))).hasStatusOk();
+        assertThat(post(MOM, "/api/members", "{\"name\":\"%s\",\"role\":\"MEMBER\",\"birthDate\":\"2018-03-01\"}".formatted(name))).hasStatusOk();
         return jdbc.queryForObject("SELECT max(id) FROM member", Long.class);
     }
 

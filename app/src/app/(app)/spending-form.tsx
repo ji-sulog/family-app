@@ -13,10 +13,10 @@ const toAmount = (text: string) => (text === '' ? null : Number(text));
 
 const texts = (spending: Spending) => ({
   expenses: Object.fromEntries(spending.expenses.map((e) => [e.category, toText(e.amount)])),
-  regular: Object.fromEntries(spending.allowances.map((a) => [a.childId, toText(a.regular)])),
+  regular: Object.fromEntries(spending.allowances.map((a) => [a.memberId, toText(a.regular)])),
 });
 
-/** 고친 칸만, 고치기 전에 본 금액과 함께 보낸다. 그 사이 다른 부모가 같은 칸을 고쳤으면 서버가 알려준다. */
+/** 고친 칸만, 고치기 전에 본 금액과 함께 보낸다. 그 사이 다른 살림지기가 같은 칸을 고쳤으면 서버가 알려준다. */
 function changed(before: Record<string, string>, after: Record<string, string>): Record<string, SpendingChange> {
   return Object.fromEntries(
     Object.entries(after).filter(([key, value]) => value !== before[key])
@@ -36,9 +36,9 @@ const merge = (before: Texts, mine: Texts, latest: Texts, keep = mine): Texts =>
 
 export default function SpendingFormScreen() {
   const month = useLocalSearchParams<{ month?: string }>().month ?? thisMonth();
-  const { isParent } = useMe();
+  const { isKeeper } = useMe();
   const { data, error, reload } = useLoad(() => api.spending(month));
-  if (!isParent) return <Redirect href="/spending" />;
+  if (!isKeeper) return <Redirect href="/spending" />;
   if (!data) return <Screen title="살림 적기" back="/spending"><LoadState loaded={false} error={error} onRetry={reload} /></Screen>;
   return <DraftForm name={`살림 적기/${month}`}><Form spending={data} /></DraftForm>;
 }
@@ -48,7 +48,7 @@ function Form({ spending }: { spending: Spending }) {
   const toast = useToast();
   const discardDraft = useDiscardDraft();
   // 처음 연 값(before)을 기준으로 삼는다. 뒤에서 다시 불러와도 적던 내용이 바뀌지 않는다.
-  // 쓰다 만 것을 이어 쓸 때 내가 고친 칸은 그때 본 금액도 그대로 둔다. 그래야 그 사이 다른 부모가 고친 것을 서버가 알려준다.
+  // 쓰다 만 것을 이어 쓸 때 내가 고친 칸은 그때 본 금액도 그대로 둔다. 그래야 그 사이 다른 살림지기가 고친 것을 서버가 알려준다.
   const [{ before, mine }, setForm] = useDraft('amounts', { before: texts(spending), mine: texts(spending) }, (saved) => {
     const latest = texts(spending);
     return { before: merge(saved.before, saved.mine, latest, saved.before), mine: merge(saved.before, saved.mine, latest) };
@@ -56,11 +56,11 @@ function Form({ spending }: { spending: Spending }) {
   const { expenses, regular } = mine;
   const write = (part: keyof Texts, key: string | number, text: string) =>
     setForm((form) => ({ ...form, mine: { ...form.mine, [part]: { ...form.mine[part], [key]: digits(text) } } }));
-  // 정기 용돈은 달마다 같은 일이 많다. 저절로 적지 않고 부모가 눌러서 채운다
+  // 정기 용돈은 달마다 같은 일이 많다. 저절로 적지 않고 살림지기가 눌러서 채운다
   const { data: last } = useLoad(() => api.spending(addMonth(spending.month, -1)));
-  const lastRegular = last?.allowances.filter((a) => a.regular > 0 && !Number(regular[a.childId] || 0)
-    && spending.allowances.some((now) => now.childId === a.childId)) ?? [];
-  const fillRegular = () => lastRegular.forEach((a) => write('regular', a.childId, String(a.regular)));
+  const lastRegular = last?.allowances.filter((a) => a.regular > 0 && !Number(regular[a.memberId] || 0)
+    && spending.allowances.some((now) => now.memberId === a.memberId)) ?? [];
+  const fillRegular = () => lastRegular.forEach((a) => write('regular', a.memberId, String(a.regular)));
   const { busy, error, submit } = useSubmit();
   const moveIfHere = useMoveIfHere();
   const requested = spending.allowances.reduce((sum, a) => sum + a.requested, 0);
@@ -102,12 +102,12 @@ function Form({ spending }: { spending: Spending }) {
           <Button kind="plain" label={`${Number(last!.month.slice(5))}월처럼 채우기: ${lastRegular.map((a) => `${a.name} ${won(a.regular)}`).join(', ')}`} onPress={fillRegular} />
         )}
         {spending.allowances.map((a) => (
-          <Field key={a.childId} label={a.name} value={comma(regular[a.childId])} inputMode="numeric" placeholder="0"
+          <Field key={a.memberId} label={a.name} value={comma(regular[a.memberId])} inputMode="numeric" placeholder="0"
             hint={[
               a.requested > 0 && `승인된 요청 ${won(a.requested)}은 따로 더해져요.`,
-              changeNote(spending.lastChanges.find((c) => c.childId === a.childId), a.regular),
+              changeNote(spending.lastChanges.find((c) => c.memberId === a.memberId), a.regular),
             ].filter(Boolean).join('\n') || undefined}
-            onChangeText={(t) => write('regular', a.childId, t)} />
+            onChangeText={(t) => write('regular', a.memberId, t)} />
         ))}
       </Section>
     </Screen>

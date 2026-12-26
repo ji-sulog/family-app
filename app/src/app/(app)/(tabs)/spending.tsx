@@ -18,10 +18,10 @@ export default function SpendingScreen() {
 
 function Month({ month, onMonth }: { month: string; onMonth: (month: string) => void }) {
   const router = useRouter();
-  const { id, isParent } = useMe();
+  const { id, isKeeper } = useMe();
   const { approvedCount, waiting, family } = useRequests();
   const asked = waiting.find((r) => r.type === 'VISIBILITY');
-  const siblings = isParent ? [] : family?.filter((m) => m.role === 'CHILD' && m.id !== id) ?? [];
+  const siblings = isKeeper ? [] : family?.filter((m) => m.role === 'MEMBER' && m.id !== id) ?? [];
   const { data, error, reload } = useLoad(() => api.spending(month), { version: approvedCount });
   const before = useLoad(() => api.spending(addMonth(month, -1)));
 
@@ -41,21 +41,21 @@ function Month({ month, onMonth }: { month: string; onMonth: (month: string) => 
         <>
           {data.total !== null && <Total total={data.total} before={before.data?.total ?? null}
             without={siblings.map((m) => m.name).join(', ')} />}
-          <Bars spending={data} isParent={isParent} />
-          {isParent && <Button icon="create-outline" label={`${month === thisMonth() ? '이번 달' : monthName(month)} 합계 적기`} onPress={() => router.push(`/spending-form?month=${month}`)} />}
+          <Bars spending={data} isKeeper={isKeeper} />
+          {isKeeper && <Button icon="create-outline" label={`${month === thisMonth() ? '이번 달' : monthName(month)} 합계 적기`} onPress={() => router.push(`/spending-form?month=${month}`)} />}
           {data.visibility === 'SHARED_ONLY' && (asked ? (
             <TextLink label="더 보고 싶다는 요청에 답을 기다리고 있어요" onPress={() => router.push(`/request/${asked.id}`)} />
           ) : (
             <Button icon="eye-outline" label="더 보고 싶다고 요청하기" onPress={() => router.push('/new/visibility')} />
           ))}
-          {!isParent && <Sub>궁금한 게 있으면 부모님께 물어보세요.</Sub>}
+          {!isKeeper && <Sub>궁금한 게 있으면 살림지기에게 물어보세요.</Sub>}
         </>
       )}
     </Screen>
   );
 }
 
-/** without: 합계에서 뺀 형제의 이름. 부모가 보는 합계와 달라서 알려준다. */
+/** without: 합계에서 뺀 형제의 이름. 살림지기가 보는 합계와 달라서 알려준다. */
 function Total({ total, before, without }: { total: number; before: number | null; without: string }) {
   const diff = before ? total - before : null;
   return (
@@ -71,7 +71,7 @@ function Total({ total, before, without }: { total: number; before: number | nul
 }
 
 /** 집 전체 살림 중 내 몫이 얼마인지 같은 자로 비교해 보여준다. */
-function Bars({ spending, isParent }: { spending: Spending; isParent: boolean }) {
+function Bars({ spending, isKeeper }: { spending: Spending; isKeeper: boolean }) {
   const written = spending.expenses.filter((e) => e.amount !== null);
   const blank = spending.expenses.filter((e) => e.amount === null);
   const allowances = spending.allowances.map((a) => ({ ...a, sum: a.regular + a.requested }));
@@ -83,13 +83,13 @@ function Bars({ spending, isParent }: { spending: Spending; isParent: boolean })
 
   return (
     <>
-      <Section title={isParent ? '용돈' : '내 용돈'}>
+      <Section title={isKeeper ? '용돈' : '내 용돈'}>
         {allowances.map((a) => {
           const percent = share(a.sum);
-          const note = edited(spending.lastChanges.find((c) => c.childId === a.childId), a.regular);
+          const note = edited(spending.lastChanges.find((c) => c.memberId === a.memberId), a.regular);
           return (
-            <Card key={a.childId} tone="soft">
-              <Bar label={isParent ? a.name : '이번 달'} amount={a.sum} max={max} color={colors.yellow} strong />
+            <Card key={a.memberId} tone="soft">
+              <Bar label={isKeeper ? a.name : '이번 달'} amount={a.sum} max={max} color={colors.yellow} strong />
               <Sub>
                 정기 {won(a.regular)} · 승인된 요청 {won(a.requested)}
                 {percent !== null && percent > 0 ? ` · 가족\u00a0지출의\u00a0${percent}%` : ''}
@@ -98,7 +98,7 @@ function Bars({ spending, isParent }: { spending: Spending; isParent: boolean })
             </Card>
           );
         })}
-        {allowances.length === 0 && <Sub>자녀를 등록하면 용돈을 여기에 모아 보여줄게요.</Sub>}
+        {allowances.length === 0 && <Sub>구성원을 등록하면 용돈을 여기에 모아 보여줄게요.</Sub>}
       </Section>
       <Section title={spending.visibility === 'SHARED_ONLY' ? '가족 공동 지출' : '가족 지출'}>
         <Card>

@@ -92,7 +92,7 @@ class AllowanceConcurrencyTest extends IntegrationTest {
     void 핸들러가_실패하면_승인도_취소된다() {
         Long id = requestService.submit(member(MINJUN), allowance(UUID.randomUUID())).id();
         // 같은 요청의 기록을 미리 넣어 핸들러의 저장이 유니크 제약에 걸리게 한다
-        jdbc.update("INSERT INTO allowance_entry (child_id, request_id, expense_month, amount) VALUES (3, ?, '2026-12', 1)", id);
+        jdbc.update("INSERT INTO allowance_entry (member_id, request_id, expense_month, amount) VALUES (3, ?, '2026-12', 1)", id);
 
         assertThatThrownBy(decide(MOM, id, Decision.APPROVED)::call).isInstanceOf(DataIntegrityViolationException.class);
 

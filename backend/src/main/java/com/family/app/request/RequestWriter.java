@@ -27,20 +27,20 @@ class RequestWriter {
     }
 
     @Transactional
-    RequestView save(Member child, AllowanceSubmit cmd) {
-        return save(FamilyRequest.allowance(child,
-                parentsOf(child), cmd.reason(), cmd.amount(), cmd.neededBy(), previous(cmd.previousRequestId()),
+    RequestView save(Member requester, AllowanceSubmit cmd) {
+        return save(FamilyRequest.allowance(requester,
+                keepersOf(requester), cmd.reason(), cmd.amount(), cmd.neededBy(), previous(cmd.previousRequestId()),
                 cmd.idempotencyKey(), clock.instant()));
     }
 
     @Transactional
-    RequestView save(Member child, VisibilitySubmit cmd) {
-        // 올린 자녀를 잠가 두 번 동시에 올려도 하나만 남긴다
-        members.findByIdForUpdate(child.getId());
-        if (requests.existsByRequesterIdAndTypeAndStatus(child.getId(), RequestType.VISIBILITY, RequestStatus.PENDING)) {
-            throw new DomainException(Kind.CONFLICT, "이미 올린 요청이 있어요. 부모님의 답을 기다려주세요.");
+    RequestView save(Member requester, VisibilitySubmit cmd) {
+        // 올린 구성원을 잠가 두 번 동시에 올려도 하나만 남긴다
+        members.findByIdForUpdate(requester.getId());
+        if (requests.existsByRequesterIdAndTypeAndStatus(requester.getId(), RequestType.VISIBILITY, RequestStatus.PENDING)) {
+            throw new DomainException(Kind.CONFLICT, "이미 올린 요청이 있어요. 살림지기의 답을 기다려주세요.");
         }
-        return save(FamilyRequest.visibility(child, parentsOf(child), cmd.reason(),
+        return save(FamilyRequest.visibility(requester, keepersOf(requester), cmd.reason(),
                 previous(cmd.previousRequestId()), cmd.idempotencyKey(), clock.instant()));
     }
 
@@ -61,8 +61,8 @@ class RequestWriter {
         return RequestView.of(requests.saveAndFlush(request), request.getRequester());
     }
 
-    private List<Member> parentsOf(Member child) {
-        return members.findByFamilyIdAndRoleOrderById(child.getFamilyId(), Role.PARENT);
+    private List<Member> keepersOf(Member requester) {
+        return members.findByFamilyIdAndRoleOrderById(requester.getFamilyId(), Role.KEEPER);
     }
 
     /** 거절된 요청을 잠가 두 기기에서 동시에 다시 올려도 하나만 남긴다. */

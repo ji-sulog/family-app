@@ -15,7 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class MemberService {
 
-    /** 들어온 때와 자녀의 공개 범위는 부모에게만 알려준다. 그 밖에는 null이다. */
+    /** 들어온 때와 구성원의 공개 범위는 살림지기에게만 알려준다. 그 밖에는 null이다. */
     public record MemberView(Long id, String name, Role role, boolean joined, Instant joinedAt,
             Visibility visibility, Visibility recommendedVisibility) {
     }
@@ -36,11 +36,11 @@ public class MemberService {
     @Transactional(readOnly = true)
     List<MemberView> family(Member me) {
         List<MemberView> all = views(me.getFamilyId());
-        return me.isParent() ? all : all.stream()
+        return me.isKeeper() ? all : all.stream()
                 .map(m -> new MemberView(m.id(), m.name(), m.role(), m.joined(), null, null, null)).toList();
     }
 
-    /** 부모가 보는 것과 같은 한 집의 구성원. 누가 보는지는 부르는 쪽이 확인한다. */
+    /** 살림지기가 보는 것과 같은 한 집의 구성원. 누가 보는지는 부르는 쪽이 확인한다. */
     @Transactional(readOnly = true)
     public List<MemberView> everyone(Long familyId) {
         return views(familyId);
@@ -50,7 +50,7 @@ public class MemberService {
         int year = LocalDate.now(clock).getYear();
         return members.findByFamilyIdOrderById(familyId).stream()
                 .map(m -> new MemberView(m.getId(), m.getName(), m.getRole(), m.hasJoined(), m.getJoinedAt(), m.getVisibility(),
-                        m.isParent() ? null : Visibility.recommendedFor(m.getBirthDate(), year)))
+                        m.isKeeper() ? null : Visibility.recommendedFor(m.getBirthDate(), year)))
                 .toList();
     }
 
@@ -63,21 +63,21 @@ public class MemberService {
     /** 결재 시스템에서 관리자가 기안자를 등록해주는 것과 같다. 들어오는 것은 초대 링크로 본인이 한다. */
     @Transactional
     void register(Member me, MemberRegister cmd) {
-        me.requireParent("가족은 부모만 등록할 수 있어요.");
+        me.requireKeeper("가족은 살림지기만 등록할 수 있어요.");
         // shortcut: 동시에 등록하면 같은 이름이 둘 생길 수 있다. 헷갈릴 뿐 틀린 데이터는 아니라 유니크 제약은 두지 않는다
         if (members.existsByFamilyIdAndName(me.getFamilyId(), cmd.name().strip())) {
             throw sameName();
         }
-        if (cmd.role() == Role.PARENT) {
-            members.save(Member.parent(me.getFamilyId(), cmd.name().strip()));
+        if (cmd.role() == Role.KEEPER) {
+            members.save(Member.keeper(me.getFamilyId(), cmd.name().strip()));
             return;
         }
         LocalDate today = LocalDate.now(clock);
         LocalDate birthDate = cmd.birthDate();
         if (birthDate == null || birthDate.isAfter(today) || birthDate.isBefore(today.minusYears(100))) {
-            throw new DomainException(Kind.INVALID, "자녀의 생년월일을 확인해주세요.");
+            throw new DomainException(Kind.INVALID, "구성원의 생년월일을 확인해주세요.");
         }
-        members.save(Member.child(me.getFamilyId(), cmd.name().strip(), birthDate,
+        members.save(Member.member(me.getFamilyId(), cmd.name().strip(), birthDate,
                 Visibility.recommendedFor(birthDate, today.getYear())));
     }
 
@@ -96,7 +96,7 @@ public class MemberService {
 
     @Transactional
     void remove(Member me, Long memberId) {
-        me.requireParent("가족은 부모만 지울 수 있어요.");
+        me.requireKeeper("가족은 살림지기만 지울 수 있어요.");
         // 지우는 사이에 초대 링크로 들어올 수 있으므로 먼저 잠그고 본다
         delete(members.findByIdForUpdate(memberId).filter(m -> m.isSameFamily(me))
                 .orElseThrow(() -> new DomainException(Kind.NOT_FOUND, "우리 가족을 찾을 수 없어요.")));
@@ -122,11 +122,11 @@ public class MemberService {
     }
 
     @Transactional
-    void changeVisibility(Member me, Long childId, Visibility visibility) {
-        me.requireParent("공개 범위는 부모만 정할 수 있어요.");
-        members.findById(childId)
-                .filter(m -> m.isSameFamily(me) && !m.isParent())
-                .orElseThrow(() -> new DomainException(Kind.NOT_FOUND, "우리 집 자녀를 찾을 수 없어요."))
+    void changeVisibility(Member me, Long memberId, Visibility visibility) {
+        me.requireKeeper("공개 범위는 살림지기만 정할 수 있어요.");
+        members.findById(memberId)
+                .filter(m -> m.isSameFamily(me) && !m.isKeeper())
+                .orElseThrow(() -> new DomainException(Kind.NOT_FOUND, "우리 집 구성원을 찾을 수 없어요."))
                 .changeVisibility(visibility);
     }
 }

@@ -7,7 +7,7 @@ import { Button, Field, LoadState, Screen, Sub } from '../../components/ui';
 import { useLoad, useMoveIfHere, useSubmit } from '../../hooks';
 import { useMe, useSession } from '../../session';
 
-/** 가족을 만든 부모만 비밀번호가 있다. 비밀번호까지 잊어 새 링크로 들어왔으면 지금 비밀번호를 묻지 않고 새로 정한다. */
+/** 가족을 만든 살림지기만 비밀번호가 있다. 비밀번호까지 잊어 새 링크로 들어왔으면 지금 비밀번호를 묻지 않고 새로 정한다. */
 export default function PasswordScreen() {
   const router = useRouter();
   const toast = useToast();
@@ -46,7 +46,7 @@ export default function PasswordScreen() {
       {data.needsCurrent && (
         <Field label="지금 비밀번호" value={current} onChangeText={setCurrent} secureTextEntry autoCapitalize="none"
           autoComplete="current-password" textContentType="password" maxLength={64}
-          hint="잊었다면 다른 부모에게 내 새 링크를 부탁해주세요. 그 링크로 들어오면 새로 정할 수 있어요." />
+          hint="잊었다면 다른 살림지기에게 내 새 링크를 부탁해주세요. 그 링크로 들어오면 새로 정할 수 있어요." />
       )}
       <NewPasswordField label="새 비밀번호" value={password} onChange={setPassword} onSubmitEditing={() => { if (!missing) void save(); }} />
       <Sub>바꾸면 이 기기만 남고, 들어와 있던 다른 기기는 모두 로그아웃돼요.</Sub>

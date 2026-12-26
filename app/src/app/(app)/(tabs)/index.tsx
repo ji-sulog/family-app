@@ -26,9 +26,9 @@ export default function Home() {
   const { unread, reload: reloadUnread } = useUnreadLetters();
   const photos = useLoad(() => api.photos());
 
-  const alone = me.isParent && family?.length === 1;
-  const notJoined = me.isParent ? family?.filter((m) => !m.joined) ?? [] : [];
-  // 내가 들어온 뒤, 최근 하루 안에 들어온 가족. 들어온 때는 부모에게만 온다.
+  const alone = me.isKeeper && family?.length === 1;
+  const notJoined = me.isKeeper ? family?.filter((m) => !m.joined) ?? [] : [];
+  // 내가 들어온 뒤, 최근 하루 안에 들어온 가족. 들어온 때는 살림지기에게만 온다.
   const since = Math.max(Date.now() - DAY_MS, Date.parse(family?.find((m) => m.id === me.id)?.joinedAt ?? '') || 0);
   const arrived = family?.filter((m) => m.joinedAt && Date.parse(m.joinedAt) > since) ?? [];
   const recent = data?.filter((r) => r.status !== 'PENDING' && !r.newResult).slice(0, 2) ?? [];
@@ -42,7 +42,7 @@ export default function Home() {
       top={family && <FamilyRow members={family} turns={turns} />}
       header={(
         <View style={styles.actions}>
-          {!me.isParent && <Button icon="wallet-outline" label="용돈 요청" onPress={() => router.push('/new/allowance')} />}
+          {!me.isKeeper && <Button icon="wallet-outline" label="용돈 요청" onPress={() => router.push('/new/allowance')} />}
           <Button kind="plain" icon="chatbubbles-outline" label="가족에게 물어보기" onPress={() => router.push('/new/agenda')} />
         </View>
       )}
@@ -87,10 +87,10 @@ export default function Home() {
           <Card>
             <View style={styles.figures}>
               {spending.data.total !== null && <Figure label="가족 지출" amount={spending.data.total} />}
-              {!me.isParent && spending.data.allowances.map((a) => <Figure key={a.childId} label="내 용돈" amount={a.regular + a.requested} />)}
-              {me.isParent && <Figure label="그중 용돈" amount={spending.data.allowances.reduce((sum, a) => sum + a.regular + a.requested, 0)} />}
+              {!me.isKeeper && spending.data.allowances.map((a) => <Figure key={a.memberId} label="내 용돈" amount={a.regular + a.requested} />)}
+              {me.isKeeper && <Figure label="그중 용돈" amount={spending.data.allowances.reduce((sum, a) => sum + a.regular + a.requested, 0)} />}
             </View>
-            {me.isParent && spending.data.expenses.every((e) => e.amount === null) && (
+            {me.isKeeper && spending.data.expenses.every((e) => e.amount === null) && (
               <Button kind="plain" label="이번 달 살림 적기" onPress={() => router.push(`/spending-form?month=${month}`)} />
             )}
           </Card>
@@ -109,7 +109,7 @@ export default function Home() {
 
       {data?.length === 0 && !alone && (
         <Empty title="조용한 하루네요">
-          {me.isParent ? '요청이 올라오면 여기에 보여줄게요. 같이 정하고 싶은 일은 가족에게 물어보세요.' : '필요한 게 생기면 언제든 편하게 올려보세요.'}
+          {me.isKeeper ? '요청이 올라오면 여기에 보여줄게요. 같이 정하고 싶은 일은 가족에게 물어보세요.' : '필요한 게 생기면 언제든 편하게 올려보세요.'}
         </Empty>
       )}
 

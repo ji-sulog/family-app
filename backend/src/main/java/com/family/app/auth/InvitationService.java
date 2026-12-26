@@ -44,8 +44,8 @@ public class InvitationService {
      */
     @Transactional
     InvitationView issue(Member me, Long memberId, boolean replace) {
-        me.requireParent("초대는 부모만 할 수 있어요.");
-        // 두 사람의 행을 늘 같은 순서로 잠근다. 부모 둘이 서로를 동시에 로그아웃시켜도 교착이 생기지 않는다
+        me.requireKeeper("초대는 살림지기만 할 수 있어요.");
+        // 두 사람의 행을 늘 같은 순서로 잠근다. 살림지기 둘이 서로를 동시에 로그아웃시켜도 교착이 생기지 않는다
         Map<Long, Member> locked = members.findAllByIdForUpdate(List.of(me.getId(), memberId)).stream()
                 .collect(Collectors.toMap(Member::getId, Function.identity()));
         // 기다리는 사이에 내가 먼저 로그아웃됐으면 링크를 만들 수 없다
@@ -56,7 +56,7 @@ public class InvitationService {
             throw new DomainException(Kind.NOT_FOUND, "우리 가족을 찾을 수 없어요.");
         }
         if (memberId.equals(me.getId())) {
-            throw new DomainException(Kind.INVALID, "내 링크는 다른 부모만 만들 수 있어요.");
+            throw new DomainException(Kind.INVALID, "내 링크는 다른 살림지기만 만들 수 있어요.");
         }
         return create(memberId, me.getId(), replace);
     }
@@ -76,7 +76,7 @@ public class InvitationService {
 
     private InvitationView create(Long memberId, Long issuedBy, boolean replace) {
         if (!replace) {
-            // 사람을 잠근 뒤에 보므로, 두 부모가 동시에 만들어도 뒤에 온 쪽은 앞의 링크를 알게 된다
+            // 사람을 잠근 뒤에 보므로, 두 살림지기가 동시에 만들어도 뒤에 온 쪽은 앞의 링크를 알게 된다
             invitations.findById(memberId).filter(i -> !i.isExpired(clock.instant())).ifPresent(this::refuse);
         }
         String token = InvitationToken.create();

@@ -46,7 +46,7 @@ class LetterTest extends IntegrationTest {
     }
 
     @Test
-    void 보낸_사람과_받은_사람만_읽고_부모와_다른_가족에게는_없는_편지다() {
+    void 보낸_사람과_받은_사람만_읽고_살림지기와_다른_가족에게는_없는_편지다() {
         long id = send(MINJUN, SEOYEON);
 
         for (long reader : new long[] {MINJUN, SEOYEON}) {
@@ -67,7 +67,7 @@ class LetterTest extends IntegrationTest {
 
     @Test
     void 다른_가족이나_나나_없는_사람이나_아직_들어오지_않은_사람에게는_보낼_수_없다() {
-        jdbc.update("INSERT INTO member (id, family_id, role, name) VALUES (100, 1, 'PARENT', '할머니')");
+        jdbc.update("INSERT INTO member (id, family_id, role, name) VALUES (100, 1, 'KEEPER', '할머니')");
 
         for (Long wrong : new Long[] {NEIGHBOR, MOM, 999L, 100L}) {
             assertThatThrownBy(() -> send(MOM, DAD, wrong)).isInstanceOf(DomainException.class);

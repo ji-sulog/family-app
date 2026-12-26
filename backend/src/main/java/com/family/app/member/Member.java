@@ -28,10 +28,10 @@ public class Member {
     private Role role;
     private String name;
     private LocalDate birthDate;
-    /** 부모는 null이다. */
+    /** 살림지기는 null이다. */
     @Enumerated(EnumType.STRING)
     private Visibility visibility;
-    /** 마지막으로 초대 링크로 들어온 때(가족을 만든 부모는 만든 때). 아직 들어온 적이 없으면 null이다. */
+    /** 마지막으로 초대 링크로 들어온 때(가족을 만든 살림지기는 만든 때). 아직 들어온 적이 없으면 null이다. */
     private Instant joinedAt;
     private int loginVersion;
 
@@ -47,12 +47,12 @@ public class Member {
         this.visibility = visibility;
     }
 
-    public static Member parent(Long familyId, String name) {
-        return new Member(null, familyId, Role.PARENT, name, null, null);
+    public static Member keeper(Long familyId, String name) {
+        return new Member(null, familyId, Role.KEEPER, name, null, null);
     }
 
-    public static Member child(Long familyId, String name, LocalDate birthDate, Visibility visibility) {
-        return new Member(null, familyId, Role.CHILD, name, birthDate, visibility);
+    public static Member member(Long familyId, String name, LocalDate birthDate, Visibility visibility) {
+        return new Member(null, familyId, Role.MEMBER, name, birthDate, visibility);
     }
 
     public void rename(String name) {
@@ -71,23 +71,23 @@ public class Member {
         return familyId.equals(other.familyId);
     }
 
-    public void requireParent(String message) {
-        if (!isParent()) {
+    public void requireKeeper(String message) {
+        if (!isKeeper()) {
             throw new DomainException(Kind.FORBIDDEN, message);
         }
     }
 
-    public boolean isParent() {
-        return role == Role.PARENT;
+    public boolean isKeeper() {
+        return role == Role.KEEPER;
     }
 
     public boolean seesAllSpending() {
-        return isParent() || visibility == Visibility.FULL;
+        return isKeeper() || visibility == Visibility.FULL;
     }
 
     public void changeVisibility(Visibility visibility) {
-        if (isParent()) {
-            throw new IllegalStateException("부모에게는 공개 범위가 없다");
+        if (isKeeper()) {
+            throw new IllegalStateException("살림지기에게는 공개 범위가 없다");
         }
         this.visibility = visibility;
     }

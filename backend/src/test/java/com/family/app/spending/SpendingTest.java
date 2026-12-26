@@ -42,7 +42,7 @@ class SpendingTest extends IntegrationTest {
 
     /** 지금 저장된 금액을 보고 고친 것처럼 보낸다. */
     static void update(SpendingService spending, Map<ExpenseCategory, Long> expenses, Map<Long, Long> regular) {
-        Member mom = new Member(MOM, 1L, Role.PARENT, "엄마", null, null);
+        Member mom = new Member(MOM, 1L, Role.KEEPER, "엄마", null, null);
         SpendingView now = spending.view(mom, MONTH);
         Map<ExpenseCategory, Change> expenseChanges = new HashMap<>();
         now.expenses().forEach(e -> {
@@ -52,8 +52,8 @@ class SpendingTest extends IntegrationTest {
         });
         Map<Long, Change> regularChanges = new HashMap<>();
         now.allowances().forEach(a -> {
-            if (regular.containsKey(a.childId())) {
-                regularChanges.put(a.childId(), new Change(a.regular(), regular.get(a.childId())));
+            if (regular.containsKey(a.memberId())) {
+                regularChanges.put(a.memberId(), new Change(a.regular(), regular.get(a.memberId())));
             }
         });
         spending.update(mom, MONTH, new SpendingUpdate(expenseChanges, regularChanges));
@@ -80,7 +80,7 @@ class SpendingTest extends IntegrationTest {
     }
 
     @Test
-    void 부모는_모든_항목과_자녀별_용돈과_합계를_본다() {
+    void 살림지기는_모든_항목과_구성원별_용돈과_합계를_본다() {
         save(Map.of(ExpenseCategory.LIVING, 1_200_000L, ExpenseCategory.TRAVEL, 320_000L), Map.of(MINJUN, 50_000L));
 
         SpendingView view = spending.view(member(DAD), MONTH);
@@ -103,7 +103,7 @@ class SpendingTest extends IntegrationTest {
     }
 
     @RepeatedTest(5)
-    void 부모_둘이_같은_달을_동시에_처음_적어도_한_줄만_남는다() throws Exception {
+    void 살림지기_둘이_같은_달을_동시에_처음_적어도_한_줄만_남는다() throws Exception {
         var mom = member(MOM);
         var dad = member(DAD);
         var update = new SpendingUpdate(
@@ -120,7 +120,7 @@ class SpendingTest extends IntegrationTest {
     }
 
     @RepeatedTest(5)
-    void 부모_둘이_같은_칸을_다른_금액으로_동시에_고치면_한쪽만_저장된다() throws Exception {
+    void 살림지기_둘이_같은_칸을_다른_금액으로_동시에_고치면_한쪽만_저장된다() throws Exception {
         var mom = member(MOM);
         var dad = member(DAD);
 
@@ -134,7 +134,7 @@ class SpendingTest extends IntegrationTest {
     }
 
     @Test
-    void 그_사이_다른_부모가_고친_칸은_알려주고_다시_보고_저장하면_받아준다() {
+    void 그_사이_다른_살림지기가_고친_칸은_알려주고_다시_보고_저장하면_받아준다() {
         spending.update(member(MOM), MONTH, living(null, 1_000L));
 
         assertThatThrownBy(() -> spending.update(member(DAD), MONTH, living(null, 2_000L)))
@@ -157,7 +157,7 @@ class SpendingTest extends IntegrationTest {
     }
 
     @Test
-    void 칸마다_마지막으로_고친_사람과_그_전_금액을_부모에게만_알려준다() {
+    void 칸마다_마지막으로_고친_사람과_그_전_금액을_살림지기에게만_알려준다() {
         spending.update(member(MOM), MONTH, living(null, 300_000L));
         spending.update(member(DAD), MONTH, living(300_000L, 350_000L));
         // 같은 금액을 다시 보낸 것은 고친 것이 아니다
@@ -165,7 +165,7 @@ class SpendingTest extends IntegrationTest {
         spending.update(member(MOM), MONTH, new SpendingUpdate(Map.of(), Map.of(MINJUN, new Change(0L, 50_000L))));
 
         assertThat(spending.view(member(MOM), MONTH).lastChanges())
-                .extracting(SpendingView.LastChange::category, SpendingView.LastChange::childId,
+                .extracting(SpendingView.LastChange::category, SpendingView.LastChange::memberId,
                         SpendingView.LastChange::by, SpendingView.LastChange::before)
                 .containsExactlyInAnyOrder(tuple(ExpenseCategory.LIVING, null, "아빠", 300_000L),
                         tuple(null, MINJUN, "엄마", 0L));
@@ -182,7 +182,7 @@ class SpendingTest extends IntegrationTest {
     }
 
     @Test
-    void 자녀나_다른_가족은_우리_집_살림을_고칠_수_없다() {
+    void 구성원나_다른_가족은_우리_집_살림을_고칠_수_없다() {
         String living = "{\"expenses\": {\"LIVING\": {\"amount\": 100}}, \"regularAllowances\": {}}";
         assertThat(put(MINJUN, URI, living)).hasStatus(403);
         assertThat(put(NEIGHBOR, URI, "{\"expenses\": {}, \"regularAllowances\": {\"3\": {\"amount\": 100}}}")).hasStatus(400);

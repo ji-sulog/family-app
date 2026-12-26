@@ -23,7 +23,7 @@ function at(day: number, hour: number) {
 const hoursLeft = (day: number) => HOURS.filter((h) => at(day, h.hour) > new Date());
 
 export default function NewAllowance() {
-  if (useMe().isParent) return <Redirect href="/" />;
+  if (useMe().isKeeper) return <Redirect href="/" />;
   return <WithPrevious title={TITLE}>{(previous) => <Form previous={previous} />}</WithPrevious>;
 }
 
@@ -42,7 +42,7 @@ function Form({ previous }: { previous?: FamilyRequest }) {
   };
 
   return (
-    <RequestForm title={TITLE} sub="부모님 중 한 분이 승인하면 돼요." previous={previous}
+    <RequestForm title={TITLE} sub="살림지기 한 명이 승인하면 돼요." previous={previous}
       missing={(!(Number(amount) > 0) && '얼마가 필요한지 적어주세요.') || (!reason.trim() && '어디에 쓸지 적어주세요.')
         || (typeof day === 'number' && at(day, hour) <= new Date() && '고른 시각이 지났어요. 언제까지 필요한지 다시 골라주세요.')}
       send={(draft) => api.submitAllowance({

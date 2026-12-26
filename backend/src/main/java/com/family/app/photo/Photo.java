@@ -50,9 +50,9 @@ public class Photo {
         return familyId.equals(member.getFamilyId());
     }
 
-    /** 부모도 지울 수 있다. 아이가 올린 위험한 사진을 바로 내릴 수 있어야 한다. */
+    /** 살림지기도 지울 수 있다. 아이가 올린 위험한 사진을 바로 내릴 수 있어야 한다. */
     boolean isDeletableBy(Member member) {
-        return isVisibleTo(member) && (member.isParent() || uploader.getId().equals(member.getId()));
+        return isVisibleTo(member) && (member.isKeeper() || uploader.getId().equals(member.getId()));
     }
 
     public Long getId() {

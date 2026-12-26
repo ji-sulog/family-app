@@ -29,7 +29,7 @@ class AllowanceApiTest extends IntegrationTest {
     }
 
     @Test
-    void 자녀가_올리면_두_부모가_결정자가_되고_승인하면_용돈에_기록된다() throws Exception {
+    void 구성원이_올리면_두_살림지기가_결정자가_되고_승인하면_용돈에_기록된다() throws Exception {
         long id = submit(MINJUN, null);
 
         assertThat(get(DAD, "/api/requests/" + id)).bodyJson()
@@ -42,8 +42,8 @@ class AllowanceApiTest extends IntegrationTest {
         // 결정한 뒤에도 결재란의 칸 순서는 그대로다
         assertThat(get(MINJUN, "/api/requests/" + id)).bodyJson().extractingPath("$.approvers[*].memberId").asArray()
                 .containsExactly((int) MOM, (int) DAD);
-        assertThat(jdbc.queryForMap("SELECT child_id, request_id, amount FROM allowance_entry"))
-                .containsEntry("child_id", MINJUN).containsEntry("request_id", id).containsEntry("amount", 3000L);
+        assertThat(jdbc.queryForMap("SELECT member_id, request_id, amount FROM allowance_entry"))
+                .containsEntry("member_id", MINJUN).containsEntry("request_id", id).containsEntry("amount", 3000L);
         assertThat(post(DAD, "/api/requests/" + id + "/decision", "{\"decision\": \"APPROVED\"}")).hasStatus(409);
     }
 
@@ -105,7 +105,7 @@ class AllowanceApiTest extends IntegrationTest {
         assertThat(post(MOM, uri + "/decision", "{\"decision\": \"APPROVED\"}")).bodyJson().extractingPath("$.newResult").isEqualTo(false);
         assertThat(post(DAD, uri + "/seen", "")).hasStatus(204);
         assertThat(get(MINJUN, "/api/requests")).bodyJson().extractingPath("$[0].newResult").isEqualTo(true);
-        // 아이가 봤는지는 부모에게 알려주지 않는다
+        // 아이가 봤는지는 살림지기에게 알려주지 않는다
         assertThat(get(DAD, uri)).bodyJson().extractingPath("$.newResult").isEqualTo(false);
 
         assertThat(post(MINJUN, uri + "/seen", "")).hasStatus(204);
@@ -125,7 +125,7 @@ class AllowanceApiTest extends IntegrationTest {
     }
 
     @Test
-    void 부모는_가족의_요청을_자녀는_자기_요청만_본다() throws Exception {
+    void 살림지기는_가족의_요청을_구성원은_자기_요청만_본다() throws Exception {
         long mine = submit(MINJUN, null);
         long sisters = submit(SEOYEON, null);
 

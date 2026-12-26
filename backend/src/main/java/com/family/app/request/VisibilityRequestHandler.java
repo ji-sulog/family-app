@@ -4,7 +4,7 @@ import com.family.app.member.Visibility;
 
 import org.springframework.stereotype.Component;
 
-/** 올린 자녀를 전체 공개로 바꾼다. */
+/** 올린 구성원을 전체 공개로 바꾼다. */
 @Component
 class VisibilityRequestHandler implements RequestHandler {
 

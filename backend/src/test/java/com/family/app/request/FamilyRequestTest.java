@@ -23,10 +23,10 @@ class FamilyRequestTest {
 
     static final Instant NOW = Instant.parse("2026-12-24T06:00:00Z");
 
-    final Member mom = new Member(1L, 1L, Role.PARENT, "엄마", null, null);
-    final Member dad = new Member(2L, 1L, Role.PARENT, "아빠", null, null);
-    final Member child = new Member(3L, 1L, Role.CHILD, "민준", LocalDate.of(2012, 5, 10), Visibility.FULL);
-    final Member neighbor = new Member(5L, 2L, Role.PARENT, "옆집 엄마", null, null);
+    final Member mom = new Member(1L, 1L, Role.KEEPER, "엄마", null, null);
+    final Member dad = new Member(2L, 1L, Role.KEEPER, "아빠", null, null);
+    final Member child = new Member(3L, 1L, Role.MEMBER, "민준", LocalDate.of(2012, 5, 10), Visibility.FULL);
+    final Member neighbor = new Member(5L, 2L, Role.KEEPER, "옆집 엄마", null, null);
 
     FamilyRequest allowance(Member requester, List<Member> approvers, FamilyRequest previous) {
         return FamilyRequest.allowance(requester, approvers, "준비물", 3_000, null, previous, UUID.randomUUID(), NOW);
@@ -37,7 +37,7 @@ class FamilyRequestTest {
     }
 
     @Test
-    void 부모_한_명이_승인하면_승인되고_이력이_남는다() {
+    void 살림지기_한_명이_승인하면_승인되고_이력이_남는다() {
         FamilyRequest request = allowance();
 
         request.decide(mom, Decision.APPROVED, "준비물 잘 챙겨가", NOW);
@@ -95,7 +95,7 @@ class FamilyRequestTest {
     }
 
     @Test
-    void 부모는_용돈을_요청할_수_없고_다른_가족은_결정자가_될_수_없다() {
+    void 살림지기는_용돈을_요청할_수_없고_다른_가족은_결정자가_될_수_없다() {
         assertThatThrownBy(() -> allowance(mom, List.of(dad), null)).isInstanceOf(DomainException.class);
         assertThatThrownBy(() -> allowance(child, List.of(neighbor), null)).isInstanceOf(DomainException.class);
         assertThatThrownBy(() -> allowance(child, List.of(), null)).isInstanceOf(DomainException.class);

@@ -32,7 +32,7 @@ public class RequestReader {
     }
 
     List<RequestView> list(Member me) {
-        return find(me.getFamilyId(), me.getId(), me.isParent()).map(r -> RequestView.of(r, me)).toList();
+        return find(me.getFamilyId(), me.getId(), me.isKeeper()).map(r -> RequestView.of(r, me)).toList();
     }
 
     /** 한 집의 요청과 결정 이력. 누가 보는지는 부르는 쪽이 확인한다. */

@@ -50,11 +50,11 @@ export function useSession(): Session {
 }
 
 /** 로그인한 화면에서만 쓴다. */
-export function useMe(): Me & { isParent: boolean } {
+export function useMe(): Me & { isKeeper: boolean } {
   const { me } = useSession();
   // 로그아웃하는 순간 사라지기 직전의 화면이 한 번 더 그려질 수 있어, 마지막으로 알던 사람을 쓴다
   const last = useRef(me);
   if (me) last.current = me;
   if (!last.current) throw new Error('로그인한 화면이 아니다');
-  return { ...last.current, isParent: last.current.role === 'PARENT' };
+  return { ...last.current, isKeeper: last.current.role === 'KEEPER' };
 }

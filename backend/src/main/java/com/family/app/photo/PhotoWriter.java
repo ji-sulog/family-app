@@ -41,7 +41,7 @@ class PhotoWriter {
     void remove(Member me, Long id) {
         Photo photo = photos.findById(id).filter(p -> p.isVisibleTo(me)).orElseThrow(PhotoService::notFound);
         if (!photo.isDeletableBy(me)) {
-            throw new DomainException(Kind.FORBIDDEN, "올린 사람과 부모만 지울 수 있어요.");
+            throw new DomainException(Kind.FORBIDDEN, "올린 사람과 살림지기만 지울 수 있어요.");
         }
         photos.remove(id);
     }

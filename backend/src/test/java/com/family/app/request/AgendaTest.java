@@ -53,7 +53,7 @@ class AgendaTest extends IntegrationTest {
     }
 
     @Test
-    void 아이도_부모의_의제를_반려할_수_있고_그러면_바로_끝난다() throws Exception {
+    void 아이도_살림지기의_의제를_반려할_수_있고_그러면_바로_끝난다() throws Exception {
         Long id = submit(MOM, DAD, MINJUN);
 
         assertThat(decide(MINJUN, id, Decision.REJECTED).call().status()).isEqualTo(RequestStatus.REJECTED);
@@ -61,7 +61,7 @@ class AgendaTest extends IntegrationTest {
     }
 
     @Test
-    void 결정자로_고르지_않은_가족은_결정할_수_없고_자녀에게는_보이지도_않는다() {
+    void 결정자로_고르지_않은_가족은_결정할_수_없고_구성원에게는_보이지도_않는다() {
         Long id = submit(MOM, MINJUN);
 
         assertThatThrownBy(decide(DAD, id, Decision.APPROVED)::call).isInstanceOf(DomainException.class);

@@ -19,36 +19,37 @@ export default function NewMember() {
   const router = useRouter();
   const toast = useToast();
   const { setFamily } = useRequests();
-  const [role, setRole] = useState<Member['role']>('CHILD');
+  const [role, setRole] = useState<Member['role']>('MEMBER');
   const [name, setName] = useState('');
   const [birth, setBirth] = useState('');
   const { busy, error, submit } = useSubmit();
   const moveIfHere = useMoveIfHere();
   const birthDate = toDate(birth);
-  const { isParent } = useMe();
-  const missing = !name.trim() ? '이름을 적어주세요.' : role === 'CHILD' && !birthDate ? '생년월일 8자리를 적어주세요.' : undefined;
+  const { isKeeper } = useMe();
+  const missing = !name.trim() ? '이름을 적어주세요.' : role === 'MEMBER' && !birthDate ? '생년월일 8자리를 적어주세요.' : undefined;
 
   const save = () => submit(async () => {
-    setFamily(await api.registerMember({ name: name.trim(), role, birthDate: role === 'CHILD' ? birthDate : null }));
+    setFamily(await api.registerMember({ name: name.trim(), role, birthDate: role === 'MEMBER' ? birthDate : null }));
     toast('등록했어요. 이제 초대 링크를 보내주세요');
     moveIfHere(() => router.dismissTo('/family'));
   });
 
-  if (!isParent) return <Redirect href="/family" />;
+  if (!isKeeper) return <Redirect href="/family" />;
   return (
     <Screen title="가족 등록하기" sub="등록한 뒤 그 사람만 쓸 수 있는 초대 링크를 보내요." back="/family"
       footer={<Button label="등록하기" onPress={save} busy={busy} disabled={!!missing} />}
       note={missing} error={error}>
       <View style={{ gap: 10 }}>
-        <Label>누구예요?</Label>
+        <Label>무엇을 맡나요?</Label>
         <Row>
-          <Chip label="자녀" selected={role === 'CHILD'} onPress={() => setRole('CHILD')} />
-          <Chip label="부모" selected={role === 'PARENT'} onPress={() => setRole('PARENT')} />
+          <Chip label="구성원" selected={role === 'MEMBER'} onPress={() => setRole('MEMBER')} />
+          <Chip label="살림지기" selected={role === 'KEEPER'} onPress={() => setRole('KEEPER')} />
         </Row>
-        {role === 'PARENT' && <Sub>용돈을 승인하고, 살림과 가족의 초대 링크를 관리할 수 있어요. 할머니, 할아버지도 부모로 등록하면 똑같이 할 수 있어요.</Sub>}
+        <Sub>{role === 'KEEPER' ? '용돈을 승인하고, 살림을 적고, 가족을 초대하는 사람이에요. 여러 명이어도 돼요.'
+          : '용돈을 부탁하고, 의제와 편지, 사진을 올리는 사람이에요. 아이도, 삼촌도, 할머니도 괜찮아요.'}</Sub>
       </View>
-      <Field label="이름" value={name} onChangeText={setName} maxLength={30} placeholder={role === 'CHILD' ? '민준' : '아빠'} />
-      {role === 'CHILD' && (
+      <Field label="이름" value={name} onChangeText={setName} maxLength={30} placeholder={role === 'MEMBER' ? '민준' : '아빠'} />
+      {role === 'MEMBER' && (
         <Field label="생년월일 8자리" value={birth} onChangeText={(t) => setBirth(t.replace(/\D/g, '').slice(0, 8))} inputMode="numeric"
           placeholder="20120315" hint={birth.length === 8 && !birthDate ? '없는 날짜예요. 다시 확인해주세요.' : '살림을 어디까지 보여줄지 추천할 때만 써요.'} />
       )}

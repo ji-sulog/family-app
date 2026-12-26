@@ -45,14 +45,14 @@ class AuthService {
         this.unknownUserHash = encoder.encode("no-such-user");
     }
 
-    /** 가족을 만든 사람이 첫 번째 부모가 된다. */
+    /** 가족을 만든 사람이 첫 번째 살림지기가 된다. */
     @Transactional
     LoginMember createFamily(AuthRequests.CreateFamily cmd) {
         Family family = families.save(new Family(cmd.familyName().strip()));
-        Member parent = members.save(Member.parent(family.getId(), cmd.name().strip()));
-        parent.join(clock.instant());
-        accounts.saveAndFlush(new Account(parent.getId(), cmd.loginId(), encoder.encode(cmd.password())));
-        return enter(parent, cmd.pin());
+        Member keeper = members.save(Member.keeper(family.getId(), cmd.name().strip()));
+        keeper.join(clock.instant());
+        accounts.saveAndFlush(new Account(keeper.getId(), cmd.loginId(), encoder.encode(cmd.password())));
+        return enter(keeper, cmd.pin());
     }
 
     /** @param lastJoinedAt 지난번 링크로 들어온 때. 다른 사람이 내 링크로 먼저 들어왔는지 본인이 알 수 있게 한다. 처음이면 null */

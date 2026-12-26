@@ -41,7 +41,7 @@ export default function Login() {
         <Button label="로그인" onPress={login} busy={busy} disabled={!!missing} />
       </View>
       <Section title="처음이에요">
-        <Button kind="plain" icon="home-outline" label="부모예요, 가족을 만들래요" onPress={() => router.push('/start')} />
+        <Button kind="plain" icon="home-outline" label="우리 가족을 새로 만들래요" onPress={() => router.push('/start')} />
         <Sub>초대받았다면 가족이 보내준 링크를 눌러주세요. 기기를 바꿨거나 번호나 비밀번호를 잊었을 때도 새 링크를 부탁하면 돼요.</Sub>
       </Section>
     </Screen>
