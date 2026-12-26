@@ -14,6 +14,7 @@ export const TYPE: Record<FamilyRequest['type'], { icon: IconName; label: string
   ALLOWANCE: { icon: 'wallet-outline', label: '용돈' },
   VISIBILITY: { icon: 'eye-outline', label: '살림 보기' },
   AGENDA: { icon: 'chatbubbles-outline', label: '물어보기' },
+  CLOSURE: { icon: 'exit-outline', label: '탈퇴' },
 };
 
 /** 다시 올린 요청이면 지난번에 누가 왜 반려했는지 알려준다. 지난 요청을 볼 수 없는 사람에게는 이유가 보이지 않는다. */

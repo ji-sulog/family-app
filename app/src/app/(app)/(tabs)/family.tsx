@@ -52,6 +52,7 @@ export default function FamilyScreen() {
             </View>
           </>
         ) : <Button kind="plain" label="로그아웃" onPress={() => setLeaving(true)} />}
+        <TextLink label="탈퇴하기" onPress={() => router.push('/leave')} />
       </View>
     </Screen>
   );

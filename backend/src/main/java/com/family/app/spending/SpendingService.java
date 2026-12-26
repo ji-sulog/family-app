@@ -6,6 +6,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -66,7 +67,10 @@ public class SpendingService {
     private SpendingView all(Long familyId, YearMonth month) {
         requireSupported(month);
         List<SpendingView.Expense> expenses = expenses(familyId, month, Arrays.asList(ExpenseCategory.values()));
-        List<SpendingView.Allowance> allowances = allowances(receivers(familyId), month);
+        List<Member> receivers = receivers(familyId);
+        Set<Long> left = receivers.stream().filter(Member::hasLeft).map(Member::getId).collect(Collectors.toSet());
+        List<SpendingView.Allowance> allowances = allowances(receivers, month).stream()
+                .filter(a -> a.sum() > 0 || !left.contains(a.memberId())).toList();
         return new SpendingView(month, null, expenses, allowances, total(expenses, allowances),
                 changes.findLast(familyId, month.toString()));
     }
@@ -142,6 +146,7 @@ public class SpendingService {
                 + allowances.stream().mapToLong(SpendingView.Allowance::sum).sum();
     }
 
+    /** 나간 사람도 담는다. 나가기 전에 받은 용돈까지 빼면 지난달 합계가 바뀐다. */
     private List<Member> receivers(Long familyId) {
         return members.findByFamilyIdAndRoleOrderById(familyId, Role.MEMBER);
     }

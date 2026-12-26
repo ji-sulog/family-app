@@ -96,9 +96,13 @@ class AuthController {
     @PostMapping("/api/auth/unlock")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void unlock(@CurrentMember Member me, @Valid @RequestBody AuthRequests.Unlock body, HttpServletRequest req) {
+        checkPin(me, body.pin(), req);
+    }
+
+    void checkPin(Member me, String pin, HttpServletRequest req) {
         HttpSession session = req.getSession();
         try {
-            authService.unlock(me, body.pin(), pinLock.failures(session));
+            authService.unlock(me, pin, pinLock.failures(session));
         } catch (DomainException e) {
             pinLock.addFailure(session);
             throw e;

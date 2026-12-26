@@ -40,7 +40,7 @@ class LocalLoginController {
 
     @GetMapping("/api/local/members")
     List<SampleMember> members() {
-        return members.findByFamilyIdOrderById(SAMPLE_FAMILY).stream().filter(m -> m.hasJoined())
+        return members.findByFamilyIdAndLeftAtIsNullOrderById(SAMPLE_FAMILY).stream().filter(m -> m.hasJoined())
                 .map(m -> new SampleMember(m.getId(), m.getName(), m.getRole())).toList();
     }
 

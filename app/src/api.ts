@@ -29,7 +29,7 @@ export type Approver = {
 
 export type FamilyRequest = {
   id: number;
-  type: 'ALLOWANCE' | 'VISIBILITY' | 'AGENDA';
+  type: 'ALLOWANCE' | 'VISIBILITY' | 'AGENDA' | 'CLOSURE';
   title: string;
   reason: string;
   /** WITHDRAWN: 올린 사람이 거뒀다 */
@@ -206,6 +206,14 @@ export const api = {
   }) => call<Spending>('PUT', `/api/spending/${month}`, body),
   decide: (id: number, decision: 'APPROVED' | 'REJECTED', comment: string) =>
     call<FamilyRequest>('POST', `/api/requests/${id}/decision`, { decision, comment: comment.trim() || null }),
+  submitClosure: (body: { idempotencyKey: string; reason: string; previousRequestId: number | null }) =>
+    call<FamilyRequest>('POST', '/api/requests/closure', body),
+  /** 우리 집 기록을 지우는 때. 탈퇴하기로 하지 않았으면 null */
+  closing: () => call<{ closesAt: string | null }>('GET', '/api/family/closing'),
+  /** 살림지기가 나뿐일 때만. 둘 이상이면 요청을 올린다. */
+  closeAlone: (pin: string) => call<void>('POST', '/api/family/closing', { pin }),
+  cancelClosing: () => call<void>('DELETE', '/api/family/closing'),
+  leave: (pin: string) => call<void>('POST', '/api/me/leave', { pin }),
   withdraw: (id: number) => call<FamilyRequest>('POST', `/api/requests/${id}/withdraw`),
   letters: (box: LetterBox, before?: number) =>
     call<{ letters: LetterEnvelope[]; hasMore: boolean }>('GET', `/api/letters?box=${box}${before ? `&before=${before}` : ''}`),

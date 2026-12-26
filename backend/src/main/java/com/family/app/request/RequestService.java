@@ -33,6 +33,10 @@ public class RequestService {
         return submit(me, cmd.idempotencyKey(), () -> writer.save(me, cmd));
     }
 
+    public RequestView submit(Member me, ClosureSubmit cmd) {
+        return submit(me, cmd.idempotencyKey(), () -> writer.save(me, cmd));
+    }
+
     /**
      * 같은 키가 이미 있으면 에러 대신 먼저 저장된 요청을 돌려준다. 그 사이 승인되어 지금은 규칙에 맞지 않는 요청
      * (이미 전체 공개가 된 구성원의 공개 범위 요청)도 처음 답을 받아야 하므로, 규칙에 걸렸을 때도 키를 확인한다.

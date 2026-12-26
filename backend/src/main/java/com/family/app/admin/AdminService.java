@@ -104,7 +104,7 @@ class AdminService {
         // PostgreSQL은 NUL 문자를 받지 않는다
         List<Family> found = search.search(word.replace("\0", "").strip(), Limit.of(50));
         List<Long> ids = found.stream().map(Family::getId).toList();
-        var names = members.findByFamilyIdInOrderById(ids).stream()
+        var names = members.findByFamilyIdInAndLeftAtIsNullOrderById(ids).stream()
                 .collect(Collectors.groupingBy(Member::getFamilyId, Collectors.mapping(Member::getName, Collectors.toList())));
         var logins = search.findLogins(ids).stream()
                 .collect(Collectors.groupingBy(Login::getFamilyId, Collectors.mapping(Login::getLoginId, Collectors.toList())));
@@ -181,7 +181,7 @@ class AdminService {
 
     /** 먼저 읽고 나서 잠그면, 기다리는 사이 바뀐 것(방금 들어온 사람)을 옛 값으로 보게 된다. 그래서 처음부터 잠그고 읽는다. */
     private Member lock(Long memberId) {
-        return members.findByIdForUpdate(memberId)
+        return members.findByIdForUpdate(memberId).filter(m -> !m.hasLeft())
                 .orElseThrow(() -> new DomainException(Kind.NOT_FOUND, "구성원을 찾을 수 없어요."));
     }
 

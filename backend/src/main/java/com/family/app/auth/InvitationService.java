@@ -52,7 +52,7 @@ public class InvitationService {
         if (locked.get(me.getId()).getLoginVersion() != me.getLoginVersion()) {
             throw new DomainException(Kind.UNAUTHENTICATED, "다시 로그인해주세요.");
         }
-        if (!locked.containsKey(memberId) || !locked.get(memberId).isSameFamily(me)) {
+        if (!locked.containsKey(memberId) || !locked.get(memberId).isSameFamily(me) || locked.get(memberId).hasLeft()) {
             throw new DomainException(Kind.NOT_FOUND, "우리 가족을 찾을 수 없어요.");
         }
         if (memberId.equals(me.getId())) {

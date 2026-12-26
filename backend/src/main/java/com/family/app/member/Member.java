@@ -34,6 +34,8 @@ public class Member {
     /** 마지막으로 초대 링크로 들어온 때(가족을 만든 살림지기는 만든 때). 아직 들어온 적이 없으면 null이다. */
     private Instant joinedAt;
     private int loginVersion;
+    /** 우리 집에서 나간 때. 나간 사람의 이름과 생년월일은 비어 있다. */
+    private Instant leftAt;
 
     protected Member() {
     }
@@ -63,8 +65,20 @@ public class Member {
         this.joinedAt = now;
     }
 
+    /** 지금 앱을 쓰는 가족인지. 나간 사람은 결정할 사람이나 받는 사람이 될 수 없다. */
     public boolean hasJoined() {
-        return joinedAt != null;
+        return joinedAt != null && leftAt == null;
+    }
+
+    /** 결정 이력에 남을 이름까지 지운다. */
+    void leave(Instant now) {
+        this.name = "나간 가족";
+        this.birthDate = null;
+        this.leftAt = now;
+    }
+
+    public boolean hasLeft() {
+        return leftAt != null;
     }
 
     public boolean isSameFamily(Member other) {

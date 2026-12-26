@@ -7,7 +7,7 @@ import { useRequests } from '../../../requests';
 type Filter = 'ALL' | FamilyRequest['type'];
 /** 끝난 요청은 이만큼씩 펼친다. */
 const PAGE = 20;
-const FILTERS: Filter[] = ['ALL', 'ALLOWANCE', 'AGENDA', 'VISIBILITY'];
+const FILTERS: Filter[] = ['ALL', 'ALLOWANCE', 'AGENDA', 'VISIBILITY', 'CLOSURE'];
 
 export default function RequestsScreen() {
   const { data, mine, error, reload, isMyTurn } = useRequests();
@@ -26,7 +26,8 @@ export default function RequestsScreen() {
   return (
     <Screen title="요청함" onRefresh={reload}>
       <Row>
-        {FILTERS.map((f) => (
+        {/* 탈퇴는 드문 일이라 있을 때만 보인다 */}
+        {FILTERS.filter((f) => f !== 'CLOSURE' || data?.some((r) => r.type === f)).map((f) => (
           <Chip key={f} role="tab" label={f === 'ALL' ? '전체' : TYPE[f].label} selected={filter === f} onPress={() => { setFilter(f); setCount(PAGE); }} />
         ))}
       </Row>

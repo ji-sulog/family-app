@@ -27,6 +27,22 @@ interface FamilyRequestRepository extends JpaRepository<FamilyRequest, Long> {
 
     boolean existsByRequesterIdAndTypeAndStatus(Long requesterId, RequestType type, RequestStatus status);
 
+    boolean existsByFamilyIdAndTypeAndStatus(Long familyId, RequestType type, RequestStatus status);
+
+    /** 이 사람이 결정해야 하는 대기 중인 요청이 있는지 */
+    @Query("""
+            select count(a) > 0 from RequestApprover a
+            where a.member.id = :memberId and a.decision is null
+              and a.request.status = com.family.app.request.RequestStatus.PENDING
+            """)
+    boolean existsWaitingFor(Long memberId);
+
+    @Query("""
+            select r.id from FamilyRequest r
+            where r.requester.id = :memberId and r.status = com.family.app.request.RequestStatus.PENDING order by r.id
+            """)
+    List<Long> findPendingIds(Long memberId);
+
     @Modifying
     @Query("""
             update FamilyRequest r set r.resultSeenAt = :now

@@ -17,12 +17,16 @@ const quick = (type: FamilyRequest['type'], decision: Decision) => {
   if (type === 'ALLOWANCE') {
     return decision === 'APPROVED' ? ['잘 쓰고 와', '준비물 잘 챙겨가'] : ['조금 줄여서 다시 올려줘', '이번 달은 어려워', '저녁에 같이 얘기하자'];
   }
+  if (type === 'CLOSURE') return decision === 'APPROVED' ? ['그동안 고마웠어'] : ['저녁에 같이 얘기하자', '조금 더 써보자'];
   return decision === 'APPROVED' ? ['좋은 생각이야', '같이 하자'] : ['저녁에 같이 얘기하자', '이유를 더 듣고 싶어'];
 };
 
 const caution = (type: FamilyRequest['type'], decision: Decision) => {
   if (decision === 'APPROVED' && type === 'VISIBILITY') {
     return `승인하면 ${MORE_WHEN_FULL}도 보여요. 보이는 범위는 가족 탭에서 다시 바꿀 수 있어요.`;
+  }
+  if (decision === 'APPROVED' && type === 'CLOSURE') {
+    return '살림지기가 모두 승인하면 7일 뒤에 우리 집의 요청, 살림, 편지, 사진이 모두 지워져요. 그 전에는 홈에서 취소할 수 있어요.';
   }
   return decision === 'APPROVED' && type === 'ALLOWANCE' ? '이 앱에서 돈이 나가지는 않아요. 돈은 승인한 사람이 따로 보내요. 결정하면 바꿀 수 없어요.' : '결정하면 바꿀 수 없어요.';
 };

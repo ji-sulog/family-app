@@ -14,10 +14,13 @@ import jakarta.persistence.LockModeType;
 
 public interface MemberRepository extends JpaRepository<Member, Long> {
 
-    List<Member> findByFamilyIdOrderById(Long familyId);
+    List<Member> findByFamilyIdAndLeftAtIsNullOrderById(Long familyId);
 
-    List<Member> findByFamilyIdInOrderById(Collection<Long> familyIds);
+    List<Member> findByFamilyIdInAndLeftAtIsNullOrderById(Collection<Long> familyIds);
 
+    List<Member> findByFamilyIdAndRoleAndLeftAtIsNullOrderById(Long familyId, Role role);
+
+    /** 나간 사람까지. 나가기 전에 받은 용돈은 그 달의 지출로 남는다. */
     List<Member> findByFamilyIdAndRoleOrderById(Long familyId, Role role);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -35,6 +38,8 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
     /** 아이디와 비밀번호가 있는지. 없으면 로그아웃한 뒤 혼자서는 다시 들어올 수 없다. */
     @Query(nativeQuery = true, value = "SELECT EXISTS (SELECT 1 FROM account WHERE member_id = :id)")
     boolean hasPassword(Long id);
+
+    boolean existsByIdAndLeftAtIsNull(Long id);
 
     boolean existsByIdAndLoginVersion(Long id, int loginVersion);
 

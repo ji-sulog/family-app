@@ -122,6 +122,14 @@ public class FamilyRequest {
         return request;
     }
 
+    /** @param others 올린 사람 말고 지금 쓰고 있는 살림지기 모두 */
+    public static FamilyRequest closure(Member requester, List<Member> others, String reason,
+            FamilyRequest previous, UUID idempotencyKey, Instant now) {
+        requester.requireKeeper("우리 집 탈퇴는 살림지기만 요청할 수 있어요.");
+        return new FamilyRequest(
+                RequestType.CLOSURE, requester, others, "우리 집 탈퇴", reason, previous, idempotencyKey, now);
+    }
+
     /** 반려는 한 명이면 끝난다. 승인은 종류별 조건을 채웠을 때 끝나고, 아직이면 대기로 남는다. */
     public void decide(Member member, Decision decision, String comment, Instant now) {
         status.requirePending();
@@ -149,6 +157,13 @@ public class FamilyRequest {
             throw new DomainException(Kind.CONFLICT, "이미 승인한 사람이 있어서 거둘 수 없어요.");
         }
         status = status.changeTo(RequestStatus.WITHDRAWN);
+    }
+
+    /** 올린 사람이 집에서 나간다. 결정이 나도 받을 사람이 없으므로, 승인한 사람이 있어도 거둔다. */
+    void withdrawByLeaving() {
+        if (status == RequestStatus.PENDING) {
+            status = status.changeTo(RequestStatus.WITHDRAWN);
+        }
     }
 
     private boolean isRequestedBy(Member member) {

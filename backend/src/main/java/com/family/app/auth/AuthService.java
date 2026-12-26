@@ -97,6 +97,9 @@ class AuthService {
      * 남의 손에 있는 다른 기기도 다시 다섯 번을 얻는다.
      */
     void unlock(Member me, String number, int ownFailures) {
+        if (!pins.existsById(me.getId())) {
+            return; // 들어올 때 반드시 정하므로, 번호가 없는 사람은 개발용 예시 가족뿐이다
+        }
         if (pins.useTry(me.getId()) == 0) {
             throw loggedOut(me);
         }

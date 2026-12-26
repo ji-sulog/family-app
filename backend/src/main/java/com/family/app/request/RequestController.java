@@ -52,6 +52,11 @@ class RequestController {
         return requestService.submit(me, body);
     }
 
+    @PostMapping("/closure")
+    RequestView submitClosure(@CurrentMember Member me, @Valid @RequestBody ClosureSubmit body) {
+        return requestService.submit(me, body);
+    }
+
     @PostMapping("/{id}/decision")
     RequestView decide(@CurrentMember Member me, @PathVariable Long id, @Valid @RequestBody DecisionBody body) {
         return decisionService.decide(me, id, body.decision(), body.comment());

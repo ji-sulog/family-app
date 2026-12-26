@@ -48,7 +48,7 @@ public class MemberService {
 
     private List<MemberView> views(Long familyId) {
         int year = LocalDate.now(clock).getYear();
-        return members.findByFamilyIdOrderById(familyId).stream()
+        return members.findByFamilyIdAndLeftAtIsNullOrderById(familyId).stream()
                 .map(m -> new MemberView(m.getId(), m.getName(), m.getRole(), m.hasJoined(), m.getJoinedAt(), m.getVisibility(),
                         m.isKeeper() ? null : Visibility.recommendedFor(m.getBirthDate(), year)))
                 .toList();
@@ -98,7 +98,7 @@ public class MemberService {
     void remove(Member me, Long memberId) {
         me.requireKeeper("가족은 살림지기만 지울 수 있어요.");
         // 지우는 사이에 초대 링크로 들어올 수 있으므로 먼저 잠그고 본다
-        delete(members.findByIdForUpdate(memberId).filter(m -> m.isSameFamily(me))
+        delete(members.findByIdForUpdate(memberId).filter(m -> m.isSameFamily(me) && !m.hasLeft())
                 .orElseThrow(() -> new DomainException(Kind.NOT_FOUND, "우리 가족을 찾을 수 없어요.")));
     }
 
@@ -125,7 +125,7 @@ public class MemberService {
     void changeVisibility(Member me, Long memberId, Visibility visibility) {
         me.requireKeeper("공개 범위는 살림지기만 정할 수 있어요.");
         members.findById(memberId)
-                .filter(m -> m.isSameFamily(me) && !m.isKeeper())
+                .filter(m -> m.isSameFamily(me) && !m.isKeeper() && !m.hasLeft())
                 .orElseThrow(() -> new DomainException(Kind.NOT_FOUND, "우리 집 구성원을 찾을 수 없어요."))
                 .changeVisibility(visibility);
     }

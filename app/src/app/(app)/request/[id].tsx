@@ -19,10 +19,12 @@ const RULE = {
   ALLOWANCE: '살림지기 한 명이 승인하면 통과돼요.',
   VISIBILITY: '살림지기 한 명이 승인하면 바로 넓어져요.',
   AGENDA: '고른 사람이 모두 승인해야 통과돼요. 한 명이라도 거절하면 끝나요.',
+  CLOSURE: '살림지기가 모두 승인해야 정해져요. 한 명이라도 거절하면 끝나요.',
 };
 const APPROVED_FOR_KEEPER = {
   VISIBILITY: '이제 가족의 모든 지출을 함께 봐요.',
   AGENDA: '모두 같은 마음이네요.',
+  CLOSURE: '7일 뒤에 우리 집 기록을 지워요. 그 전에는 홈에서 취소할 수 있어요.',
 };
 const APPROVED_FOR_MEMBER = {
   ...APPROVED_FOR_KEEPER,
@@ -36,7 +38,7 @@ function approvedText(r: FamilyRequest, me: { id: number; isKeeper: boolean }) {
   return `승인한 달의 용돈에 더해졌어요. ${approver.memberId === me.id ? '돈은 승인한 내가 쓰던 앱에서 보내주면 돼요.'
     : `돈은 승인한 ${josa(approver.name, '이', '가')} 보낼 차례예요.`}`;
 }
-const FORM = { ALLOWANCE: 'allowance', VISIBILITY: 'visibility', AGENDA: 'agenda' };
+const FORM = { ALLOWANCE: 'allowance', VISIBILITY: 'visibility', AGENDA: 'agenda', CLOSURE: 'closure' };
 const STATUS = { PENDING: '기다리는 중', APPROVED: '승인됐어요', REJECTED: '거절됐어요', WITHDRAWN: '거뒀어요' };
 
 export default function RequestScreen() {
