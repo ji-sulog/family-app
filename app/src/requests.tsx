@@ -31,7 +31,7 @@ const byUrgency = (a: FamilyRequest, b: FamilyRequest) => due(a) - due(b) || a.i
 
 const RequestsContext = createContext<Requests | null>(null);
 
-/** 홈, 요청함, 탭의 숫자, 상세가 같은 목록을 본다. shortcut: 푸시 알림이 없어 15초마다 확인한다. 푸시를 붙이면 없앤다. */
+/** 홈, 요청함, 탭의 숫자, 상세가 같은 목록을 본다. 알림을 켜지 않은 기기도 있어 15초마다 확인한다. */
 export function RequestsProvider({ children }: { children: ReactNode }) {
   const me = useMe();
   const toast = useToast();

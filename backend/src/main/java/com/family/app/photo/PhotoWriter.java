@@ -5,7 +5,10 @@ import java.time.Clock;
 import com.family.app.common.DomainException;
 import com.family.app.common.DomainException.Kind;
 import com.family.app.member.Member;
+import com.family.app.member.MemberRepository;
+import com.family.app.push.Notice;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,11 +21,15 @@ class PhotoWriter {
 
     private final PhotoRepository photos;
     private final PhotoStore store;
+    private final MemberRepository members;
+    private final ApplicationEventPublisher events;
     private final Clock clock;
 
-    PhotoWriter(PhotoRepository photos, PhotoStore store, Clock clock) {
+    PhotoWriter(PhotoRepository photos, PhotoStore store, MemberRepository members, ApplicationEventPublisher events, Clock clock) {
         this.photos = photos;
         this.store = store;
+        this.members = members;
+        this.events = events;
         this.clock = clock;
     }
 
@@ -34,6 +41,8 @@ class PhotoWriter {
         }
         store.save(photo.getId(), PhotoImage.Size.FULL, images.full());
         store.save(photo.getId(), PhotoImage.Size.THUMB, images.thumb());
+        events.publishEvent(new Notice(members.findByFamilyIdAndLeftAtIsNullOrderById(uploader.getFamilyId()).stream()
+                .map(Member::getId).filter(id -> !id.equals(uploader.getId())).toList(), uploader.getName() + ": 사진을 올렸어요", "/photos"));
         return PhotoView.of(photo, uploader);
     }
 

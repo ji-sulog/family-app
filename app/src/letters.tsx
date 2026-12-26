@@ -9,7 +9,7 @@ const UnreadContext = createContext<{ unread?: UnreadLetters; reload: () => Prom
 
 export const useUnreadLetters = () => useContext(UnreadContext);
 
-/** 홈과 탭의 숫자가 같은 값을 본다. shortcut: 푸시 알림이 없어 15초마다 확인한다. 푸시를 붙이면 없앤다. */
+/** 홈과 탭의 숫자가 같은 값을 본다. 알림을 켜지 않은 기기도 있어 15초마다 확인한다. */
 export function UnreadLettersProvider({ children }: { children: ReactNode }) {
   const { data: unread, reload } = useLoad(api.unreadLetters);
   const locked = useSession().status === 'locked';

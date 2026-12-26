@@ -24,6 +24,7 @@ export default function LeaveScreen() {
   const leave = async (pin: string) => {
     await api.leave(pin);
     await refresh();
+    toast('가족에서 나왔어요');
   };
   const close = async (pin: string) => {
     await api.closeAlone(pin);

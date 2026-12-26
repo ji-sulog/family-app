@@ -215,6 +215,9 @@ export const api = {
   cancelClosing: () => call<void>('DELETE', '/api/family/closing'),
   leave: (pin: string) => call<void>('POST', '/api/me/leave', { pin }),
   withdraw: (id: number) => call<FamilyRequest>('POST', `/api/requests/${id}/withdraw`),
+  pushKey: () => call<{ publicKey: string }>('GET', '/api/push/key'),
+  pushOn: (body: { endpoint: string; publicKey: string; authSecret: string }) => call<void>('PUT', '/api/push', body),
+  pushOff: (endpoint: string) => call<void>('POST', '/api/push/off', { endpoint }),
   letters: (box: LetterBox, before?: number) =>
     call<{ letters: LetterEnvelope[]; hasMore: boolean }>('GET', `/api/letters?box=${box}${before ? `&before=${before}` : ''}`),
   unreadLetters: () => call<UnreadLetters>('GET', '/api/letters/unread'),

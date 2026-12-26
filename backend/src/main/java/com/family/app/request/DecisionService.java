@@ -10,7 +10,9 @@ import java.util.stream.Collectors;
 import com.family.app.common.DomainException;
 import com.family.app.common.DomainException.Kind;
 import com.family.app.member.Member;
+import com.family.app.push.Notice;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,11 +21,13 @@ public class DecisionService {
 
     private final FamilyRequestRepository requests;
     private final Map<RequestType, RequestHandler> handlers;
+    private final ApplicationEventPublisher events;
     private final Clock clock;
 
-    DecisionService(FamilyRequestRepository requests, List<RequestHandler> handlers, Clock clock) {
+    DecisionService(FamilyRequestRepository requests, List<RequestHandler> handlers, ApplicationEventPublisher events, Clock clock) {
         this.requests = requests;
         this.handlers = handlers.stream().collect(Collectors.toMap(RequestHandler::supports, Function.identity()));
+        this.events = events;
         this.clock = clock;
         if (!this.handlers.keySet().containsAll(EnumSet.allOf(RequestType.class))) {
             throw new IllegalStateException("핸들러가 없는 요청 종류가 있다: " + this.handlers.keySet());
@@ -37,6 +41,10 @@ public class DecisionService {
         request.decide(me, decision, comment, clock.instant());
         if (request.isApproved()) {
             handlers.get(request.getType()).onApproved(request);
+        }
+        if (request.getStatus() != RequestStatus.PENDING) {
+            events.publishEvent(new Notice(List.of(request.getRequester().getId()),
+                    request.getType().label() + "이 " + (request.isApproved() ? "승인됐어요" : "거절됐어요"), "/request/" + requestId));
         }
         return RequestView.of(request, me);
     }

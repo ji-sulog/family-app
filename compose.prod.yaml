@@ -27,6 +27,8 @@ services:
       SERVER_FORWARD_HEADERS_STRATEGY: native
       APP_ADMIN_LOGIN_ID: ${APP_ADMIN_LOGIN_ID:-}
       APP_ADMIN_PASSWORD_HASH: ${APP_ADMIN_PASSWORD_HASH:-}
+      # 푸시 서비스가 문제가 있을 때 연락할 곳. https나 mailto 주소여야 한다
+      APP_PUSH_CONTACT: https://${SITE_ADDRESS}
       TZ: Asia/Seoul
     depends_on:
       db:

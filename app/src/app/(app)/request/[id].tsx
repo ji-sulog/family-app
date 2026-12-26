@@ -24,7 +24,7 @@ const RULE = {
 const APPROVED_FOR_KEEPER = {
   VISIBILITY: '이제 가족의 모든 지출을 함께 봐요.',
   AGENDA: '모두 같은 마음이네요.',
-  CLOSURE: '7일 뒤에 우리 집 기록을 지워요. 그 전에는 홈에서 취소할 수 있어요.',
+  CLOSURE: '취소하지 않으면 승인된 날부터 7일 뒤에 우리 집 기록을 지워요. 취소는 홈에서 할 수 있어요.',
 };
 const APPROVED_FOR_MEMBER = {
   ...APPROVED_FOR_KEEPER,

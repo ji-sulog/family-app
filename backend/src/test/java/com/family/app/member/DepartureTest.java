@@ -177,7 +177,7 @@ class DepartureTest extends IntegrationTest {
         assertThat(count("member")).isEqualTo((int) others);
         assertThat(jdbc.queryForList("SELECT id FROM family_request", Long.class)).containsExactly(id);
         for (String table : new String[] {"letter", "letter_recipient", "photo", "photo_image", "allowance_entry", "family_expense",
-                "spending_change", "account", "pin", "invitation", "family_closing"}) {
+                "spending_change", "account", "pin", "invitation", "push_subscription", "family_closing"}) {
             assertThat(count(table)).as(table).isZero();
         }
         assertThat(get(HER, "/api/me")).hasStatus(401);
@@ -189,7 +189,7 @@ class DepartureTest extends IntegrationTest {
                 SELECT DISTINCT conrelid::regclass::text FROM pg_constraint
                 WHERE contype = 'f' AND confrelid IN ('family'::regclass, 'member'::regclass) ORDER BY 1
                 """, String.class)).containsExactly("account", "allowance_entry", "family_closing", "family_expense", "family_request",
-                "invitation", "letter", "letter_recipient", "member", "photo", "pin", "request_approver", "spending_change");
+                "invitation", "letter", "letter_recipient", "member", "photo", "pin", "push_subscription", "request_approver", "spending_change");
     }
 
     private void fillEveryTable() {
@@ -202,6 +202,7 @@ class DepartureTest extends IntegrationTest {
         jdbc.update("INSERT INTO family_expense (family_id, expense_month, category, amount) VALUES (100, '2026-12', 'LIVING', 1)");
         jdbc.update("INSERT INTO spending_change (family_id, expense_month, member_id, changed_by, changed_at) VALUES (100, '2026-12', 103, 101, now())");
         jdbc.update("INSERT INTO account (member_id, login_id, password_hash) VALUES (101, 'her', 'x')");
+        jdbc.update("INSERT INTO push_subscription VALUES ('e', 103, 0, 'k', 'a', now())");
         jdbc.update("INSERT INTO pin (member_id, pin_hash) VALUES (101, 'x')");
         jdbc.update("INSERT INTO invitation (member_id, code_hash, expires_at, issued_by) VALUES (104, 'h', now(), 101)");
         jdbc.update("INSERT INTO letter (id, sender_id, body, idempotency_key, sent_at) VALUES (900, 101, '안녕', 'a', now())");

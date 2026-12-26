@@ -9,6 +9,7 @@ import { Button, Card, Empty, LoadState, Notice, Screen, Section, Sub, TextLink 
 import { josa, monthName, thisMonth, won } from '../../../format';
 import { useLoad } from '../../../hooks';
 import { useUnreadLetters } from '../../../letters';
+import { PushOffer } from '../../../push';
 import { useRequests } from '../../../requests';
 import { useMe } from '../../../session';
 import { colors } from '../../../theme';
@@ -59,6 +60,8 @@ export default function Home() {
             onPress={() => router.push(alone ? '/new/member' : '/family')} />
         </Notice>
       )}
+
+      <PushOffer />
 
       {mine.length > 0 && (
         <Section title="내가 결정할 차례"

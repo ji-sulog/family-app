@@ -8,6 +8,7 @@ import { useToast } from '../../../components/Toast';
 import { Button, Card, Chip, ErrorText, Label, LoadState, Row, Screen, Section, Sub, TextLink } from '../../../components/ui';
 import { dateTime, josa, MORE_WHEN_FULL } from '../../../format';
 import { useSubmit } from '../../../hooks';
+import { PushSetting, stopPush } from '../../../push';
 import { useRequests } from '../../../requests';
 import { useMe, useSession } from '../../../session';
 import { useShare, WEB_URL } from '../../../share';
@@ -36,6 +37,7 @@ export default function FamilyScreen() {
           {me.isKeeper && <Button kind="plain" icon="person-add-outline" label="가족 등록하기" onPress={() => router.push('/new/member')} />}
         </Section>
       )}
+      <PushSetting />
       <View style={{ gap: 10 }}>
         {me.hasPassword && <Button kind="plain" label="비밀번호 바꾸기" onPress={() => router.push('/password')} />}
         <ErrorText>{logout.error}</ErrorText>
@@ -48,7 +50,7 @@ export default function FamilyScreen() {
             <View style={styles.buttons}>
               <Button kind="plain" label="그만두기" disabled={logout.busy} onPress={() => setLeaving(false)} />
               <Button kind="ink" label="로그아웃하기" busy={logout.busy}
-                onPress={() => logout.submit(async () => { await api.logout(); await refresh(); })} />
+                onPress={() => logout.submit(async () => { await stopPush().catch(() => {}); await api.logout(); await refresh(); })} />
             </View>
           </>
         ) : <Button kind="plain" label="로그아웃" onPress={() => setLeaving(true)} />}

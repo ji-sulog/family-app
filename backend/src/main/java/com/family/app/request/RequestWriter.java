@@ -11,6 +11,9 @@ import com.family.app.member.Member;
 import com.family.app.member.MemberRepository;
 import com.family.app.member.Role;
 
+import com.family.app.push.Notice;
+
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,14 +25,16 @@ class RequestWriter {
     private final MemberRepository members;
     private final FamilyRepository families;
     private final FamilyClosing closing;
+    private final ApplicationEventPublisher events;
     private final Clock clock;
 
     RequestWriter(FamilyRequestRepository requests, MemberRepository members, FamilyRepository families,
-            FamilyClosing closing, Clock clock) {
+            FamilyClosing closing, ApplicationEventPublisher events, Clock clock) {
         this.requests = requests;
         this.members = members;
         this.families = families;
         this.closing = closing;
+        this.events = events;
         this.clock = clock;
     }
 
@@ -93,7 +98,10 @@ class RequestWriter {
         if (request.getPreviousRequestId() != null && requests.existsByPreviousRequestId(request.getPreviousRequestId())) {
             throw new DomainException(Kind.CONFLICT, "이미 다시 올린 요청이에요. 요청함에서 확인해주세요.");
         }
-        return RequestView.of(requests.saveAndFlush(request), request.getRequester());
+        requests.saveAndFlush(request);
+        events.publishEvent(new Notice(request.getApprovers().stream().map(a -> a.getMember().getId()).toList(),
+                request.getRequester().getName() + ": " + request.getType().label() + "을 올렸어요", "/request/" + request.getId()));
+        return RequestView.of(request, request.getRequester());
     }
 
     private List<Member> keepersOf(Member requester) {

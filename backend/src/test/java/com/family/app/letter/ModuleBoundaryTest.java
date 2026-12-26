@@ -31,17 +31,17 @@ class ModuleBoundaryTest {
 
     @Test
     void 편지는_공통만_가져다_쓴다() throws IOException {
-        assertThat(used("letter")).isSubsetOf("letter", "common", "member", "auth");
+        assertThat(used("letter")).isSubsetOf("letter", "common", "member", "auth", "push");
     }
 
     @Test
     void 사진도_공통만_가져다_쓴다() throws IOException {
-        assertThat(used("photo")).isSubsetOf("photo", "common", "member", "auth");
+        assertThat(used("photo")).isSubsetOf("photo", "common", "member", "auth", "push");
     }
 
     @Test
     void 결정과_살림도_공통도_편지와_사진을_모른다() throws IOException {
-        for (String module : new String[] {"request", "allowance", "spending", "common", "member", "auth"}) {
+        for (String module : new String[] {"request", "allowance", "spending", "common", "member", "auth", "push"}) {
             assertThat(used(module)).as(module).doesNotContain("letter", "photo");
         }
     }

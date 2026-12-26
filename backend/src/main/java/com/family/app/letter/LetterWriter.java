@@ -7,7 +7,9 @@ import com.family.app.common.DomainException;
 import com.family.app.common.DomainException.Kind;
 import com.family.app.member.Member;
 import com.family.app.member.MemberRepository;
+import com.family.app.push.Notice;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,17 +19,22 @@ class LetterWriter {
 
     private final LetterRepository letters;
     private final MemberRepository members;
+    private final ApplicationEventPublisher events;
     private final Clock clock;
 
-    LetterWriter(LetterRepository letters, MemberRepository members, Clock clock) {
+    LetterWriter(LetterRepository letters, MemberRepository members, ApplicationEventPublisher events, Clock clock) {
         this.letters = letters;
         this.members = members;
+        this.events = events;
         this.clock = clock;
     }
 
     @Transactional
     LetterView save(Member sender, LetterSend cmd) {
-        return LetterView.of(letters.saveAndFlush(cmd.replyToId() == null ? write(sender, cmd) : reply(sender, cmd)), sender);
+        Letter letter = letters.saveAndFlush(cmd.replyToId() == null ? write(sender, cmd) : reply(sender, cmd));
+        events.publishEvent(new Notice(letter.getRecipients().stream().map(r -> r.getMember().getId()).toList(),
+                sender.getName() + ": 편지를 보냈어요", "/letters"));
+        return LetterView.of(letter, sender);
     }
 
     private Letter write(Member sender, LetterSend cmd) {
