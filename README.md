@@ -1,19 +1,82 @@
 # 우리 집 살림
 
-우리 집 일을 같이 정하고, 살림을 같이 보는 가족 앱. 용돈·의제·공개 범위 요청을 올리고 결정하는 작은 결재 엔진 위에 월별 가족 지출을 얹었다. 편지와 사진은 결재 코드를 고치지 않고 더한 모듈이다.
+가족의 부탁과 결정을 **작은 결재 엔진**으로 옮긴 앱. "엄마, 카드에 돈 넣어줘" 한마디를 요청, 이유, 승인이나 거절, 기록으로 바꾼다. 승인된 용돈은 내 용돈과 이번 달 가족 지출에 더해진다. 실제 돈은 옮기지 않고 기록만 한다.
 
-- 설계: [docs/design.md](docs/design.md)
-- 사용 설명서: [backend/src/main/resources/manual.md](backend/src/main/resources/manual.md). 만들 예정인 도우미 챗봇도 이 설명서로 답한다
-- 핵심 코드와 그렇게 짠 이유: [docs/notes.md](docs/notes.md)
-- 최근에 한 일과 정해야 할 것: [docs/worklog.md](docs/worklog.md)
+살림지기는 용돈과 살림을 결정하는 사람이고, 구성원은 용돈을 부탁하는 사람이다. 의제(같이 정할 일)는 누구나 올린다.
+
+| 내 차례인 요청 | 거절에는 이유가 필요하다 | 고른 사람이 모두 승인해야 끝난다 |
+| --- | --- | --- |
+| <img src="docs/images/home.png" width="240" alt="살림지기의 홈. 결정할 요청 두 건에 승인과 거절 버튼이 있다"> | <img src="docs/images/reject.png" width="240" alt="거절 창. 이유를 적거나 자주 쓰는 말을 고른다"> | <img src="docs/images/agenda.png" width="240" alt="의제의 결재란. 엄마는 승인 도장을 찍었고 아빠는 대기 중이다"> |
+
+## 눈여겨볼 것
+
+| 문제 | 푼 방법 | 코드 | 확인하는 테스트 |
+| --- | --- | --- | --- |
+| 용돈 요청에 엄마의 승인과 아빠의 거절이 동시에 오면? | 요청 행을 비관적 락으로 먼저 잠그고 상태를 확인한다. 먼저 잡은 쪽만 반영된다 | [`DecisionService`](backend/src/main/java/com/family/app/request/DecisionService.java) | [`AllowanceConcurrencyTest`](backend/src/test/java/com/family/app/request/AllowanceConcurrencyTest.java) |
+| 답을 못 받아 다시 보내거나 두 번 눌러 같은 요청이 겹치면? | 요청마다 붙는 고유 번호(멱등성 키)의 유니크 제약으로 막고, 늦은 쪽에도 먼저 저장된 요청을 돌려준다 | [`RequestService`](backend/src/main/java/com/family/app/request/RequestService.java) | [`AllowanceConcurrencyTest`](backend/src/test/java/com/family/app/request/AllowanceConcurrencyTest.java) |
+| 끝난 결정을 다시 바꾸려 하면? | 상태 전이 규칙을 enum과 엔티티 안에 두어, 대기에서만 바뀐다 | [`RequestStatus`](backend/src/main/java/com/family/app/request/RequestStatus.java), [`FamilyRequest`](backend/src/main/java/com/family/app/request/FamilyRequest.java) | [`FamilyRequestTest`](backend/src/test/java/com/family/app/request/FamilyRequestTest.java), [`WithdrawTest`](backend/src/test/java/com/family/app/request/WithdrawTest.java) |
+| 볼 수 없는 살림이 새어 나가면? | 화면이 아니라 서버가 가린다. 공동 지출만 보는 사람에게는 빼서 알아낼 수 없게 전체 합계도 주지 않는다 | [`SpendingService`](backend/src/main/java/com/family/app/spending/SpendingService.java) | [`VisibilityTest`](backend/src/test/java/com/family/app/spending/VisibilityTest.java) |
+
+공개 범위는 이렇게 다르다. 같은 가족의 같은 달이다.
+
+| 전체 공개 | 공동 지출만 |
+| --- | --- |
+| <img src="docs/images/full.png" width="240" alt="전체 공개인 구성원의 살림. 합계와 생활비, 교육비까지 보인다"> | <img src="docs/images/shared.png" width="240" alt="공동 지출만 보는 구성원의 살림. 합계가 없고 외식과 여행만 보인다"> |
+
+## 결재 흐름
+
+용돈, 의제, 살림 보기(지출을 모두 보게 해달라는 요청), 가구 탈퇴 요청이 모두 이 흐름을 탄다. 종류마다 올릴 수 있는 사람과 적는 내용, 결정할 사람, 승인 조건, 승인된 뒤 할 일이 다르다. 살림지기가 한 명뿐인 집의 탈퇴만 승인할 사람이 없어 요청 없이 정한다.
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> PENDING: 올리기
+    PENDING --> APPROVED: 승인 조건을 채움
+    PENDING --> REJECTED: 한 명이라도 거절
+    PENDING --> WITHDRAWN: 결정이 없을 때 올린 사람이 거둠
+    APPROVED --> [*]
+    REJECTED --> [*]
+    WITHDRAWN --> [*]
+```
+
+끝난 요청은 고치지 않는다. 거절됐거나 거둔 요청을 다시 올리면 앞 요청과 연결된 새 요청이 된다. 승인과 그 뒤에 할 일(용돈 기록 등)은 한 트랜잭션이라 함께 성공하거나 함께 취소된다.
+
+## 구조
+
+```mermaid
+flowchart TB
+    APP["앱: 웹, 안드로이드, 아이폰<br/>React Native (Expo)"] -->|HTTPS| API
+    subgraph API["백엔드 (Spring Boot)"]
+        direction TB
+        ADMIN["관리자<br/>admin"]
+        CORE["결정과 살림<br/>request, allowance, spending"]
+        TALK["소통<br/>letter, photo"]
+        COMMON["공통<br/>member, auth, push, common"]
+        ADMIN --> CORE & TALK & COMMON
+        CORE --> COMMON
+        TALK --> COMMON
+    end
+    API --> DB[("PostgreSQL")]
+    COMMON -.->|웹 푸시| PUSH["브라우저의 푸시 서비스"]
+```
+
+- 소통과 결정은 서로를 모른다. 편지와 사진은 결재 코드를 고치지 않고 더했다. [`ModuleBoundaryTest`](backend/src/test/java/com/family/app/letter/ModuleBoundaryTest.java)가 서로 가져다 쓰지 않는지 소스에서 검사한다.
+- 아무도 관리자 모듈을 가져다 쓰지 않는다. 그래서 통째로 뺄 수 있다. ([`ModuleTest`](backend/src/test/java/com/family/app/ModuleTest.java))
 
 | | |
 | --- | --- |
 | 백엔드 | Java 21, Spring Boot, Spring Security, JPA, Flyway, PostgreSQL |
 | 앱 | React Native(Expo, Expo Router), TypeScript |
-| 테스트 | JUnit, Testcontainers |
+| 테스트 | JUnit, Testcontainers / Jest, React Native Testing Library |
 
-> 아직 배포하지 않았다. 남은 일은 [docs/notes.md](docs/notes.md)의 "아직 없는 것"에 있다.
+## 더 읽을 것
+
+- [왜 이렇게 짰나](docs/notes.md): 단계별 핵심 코드, 다르게 짜면 생기는 문제, 예상 질문과 답
+- [설계서](docs/design.md): 무엇을 넣고 뺐는지와 그 까닭
+- [작업일지](docs/worklog.md): 최근에 한 일과 찾아서 고친 결함
+- [사용 설명서](backend/src/main/resources/manual.md): 앱을 쓰는 가족을 위한 글. 만들 예정인 도우미 챗봇도 이 설명서로 답한다
+
+아직 배포하지 않았다. 실제 폰에서도 아직 확인하지 않았다. 남은 일은 [notes.md](docs/notes.md)의 "아직 없는 것"에 있다.
 
 ## 실행
 
@@ -46,9 +109,12 @@ cd backend
 .\gradlew.bat test
 ```
 
+앱은 타입 검사와 화면 테스트를 돌린다. 이쪽은 Docker가 필요 없다.
+
 ```powershell
 cd app
 npx tsc --noEmit
+npm test
 ```
 
 ## 관리자 모드 켜기
