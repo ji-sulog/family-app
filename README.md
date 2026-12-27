@@ -3,6 +3,7 @@
 우리 집 일을 같이 정하고, 살림을 같이 보는 가족 앱. 용돈·의제·공개 범위 요청을 올리고 결정하는 작은 결재 엔진 위에 월별 가족 지출을 얹었다. 편지와 사진은 결재 코드를 고치지 않고 더한 모듈이다.
 
 - 설계: [docs/design.md](docs/design.md)
+- 사용 설명서: [backend/src/main/resources/manual.md](backend/src/main/resources/manual.md). 만들 예정인 도우미 챗봇도 이 설명서로 답한다
 - 핵심 코드와 그렇게 짠 이유: [docs/notes.md](docs/notes.md)
 - 최근에 한 일과 정해야 할 것: [docs/worklog.md](docs/worklog.md)
 
