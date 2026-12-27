@@ -81,6 +81,10 @@ public class Member {
         return leftAt != null;
     }
 
+    boolean hasLeftAfter(Instant time) {
+        return hasLeft() && leftAt.isAfter(time);
+    }
+
     public boolean isSameFamily(Member other) {
         return familyId.equals(other.familyId);
     }

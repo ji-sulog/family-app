@@ -28,6 +28,7 @@ export default function LeaveScreen() {
   };
   const close = async (pin: string) => {
     await api.closeAlone(pin);
+    await reload();
     toast('7일 뒤에 지워요. 그 전에는 취소할 수 있어요');
     router.dismissTo('/');
   };
@@ -51,7 +52,7 @@ export default function LeaveScreen() {
             <Section title="우리 집 탈퇴">
               <Sub>
                 온 가족의 요청, 살림, 편지, 사진과 로그인 정보가 모두 지워져요. 정해지고 7일이 지나면 지우고, 그 전에는 취소할 수 있어요.
-                {lastKeeper ? '' : ` ${otherKeepers.map((m) => m.name).join(', ')}의 승인이 필요해요.`}
+                {lastKeeper ? '' : ` ${otherKeepers.map((m) => m.name).join(', ')}의 승인이 필요해요. 초대 링크로 들어온 지 7일이 안 된 사람은 올리거나 승인할 수 없어요.`}
               </Sub>
               {!lastKeeper ? <Button kind="plain" label="탈퇴 요청 올리기" onPress={() => router.push('/new/closure')} />
                 : doing === 'close' ? <Confirm label="7일 뒤 지우기" send={close} onCancel={() => setDoing(undefined)} />

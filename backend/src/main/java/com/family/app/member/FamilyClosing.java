@@ -23,6 +23,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class FamilyClosing {
 
     static final Duration GRACE = Duration.ofDays(7);
+    /** 링크로 들어온 살림지기가 탈퇴를 정하거나, 살림지기가 나간 뒤 남은 사람이 탈퇴를 정하려면 지나야 하는 시간 */
+    public static final Duration TRUST_AFTER = Duration.ofDays(7);
     private static final Logger log = LoggerFactory.getLogger(FamilyClosing.class);
 
     private final JdbcClient jdbc;
@@ -39,9 +41,16 @@ public class FamilyClosing {
         this.clock = clock;
     }
 
-    /** 나 말고 결정할 살림지기. 아직 들어오지 않은 사람은 승인할 수 없으므로 뺀다. */
+    /**
+     * 나 말고 결정할 살림지기. 아직 들어오지 않은 사람은 승인할 수 없으므로 뺀다.
+     * 방금 나간 살림지기가 있으면 기다리게 한다. 다른 살림지기의 새 링크로 들어가 대신 나가면 승인할 사람이 없어지기 때문이다.
+     */
     public List<Member> otherKeepers(Member me) {
-        return members.findByFamilyIdAndRoleAndLeftAtIsNullOrderById(me.getFamilyId(), Role.KEEPER).stream()
+        List<Member> keepers = members.findByFamilyIdAndRoleOrderById(me.getFamilyId(), Role.KEEPER);
+        if (keepers.stream().anyMatch(m -> m.hasLeftAfter(clock.instant().minus(TRUST_AFTER)))) {
+            throw new DomainException(Kind.CONFLICT, "살림지기가 나간 지 %d일이 지나야 우리 집 탈퇴를 정할 수 있어요.".formatted(TRUST_AFTER.toDays()));
+        }
+        return keepers.stream()
                 .filter(m -> m.hasJoined() && !m.getId().equals(me.getId())).toList();
     }
 

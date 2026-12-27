@@ -1,7 +1,6 @@
 import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { api } from '../../../api';
-import { ClosingNotice } from '../../../components/ClosingNotice';
 import { FamilyRow } from '../../../components/FamilyRow';
 import { PhotoThumb } from '../../../components/PhotoImage';
 import { RequestCard } from '../../../components/RequestCard';
@@ -50,8 +49,6 @@ export default function Home() {
       )}
     >
       <LoadState loaded={!!data} error={requests.error ?? spending.error} onRetry={() => { void requests.reload(); void spending.reload(); }} />
-
-      <ClosingNotice />
 
       {(alone || notJoined.length > 0) && (
         <Notice mood="hello" title={alone ? '아직 혼자예요. 가족을 불러볼까요?' : `${notJoined.map((m) => m.name).join(', ')} 자리가 비어 있어요`}

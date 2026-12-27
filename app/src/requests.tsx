@@ -9,6 +9,8 @@ type Requests = {
   data?: FamilyRequest[];
   family?: Member[];
   setFamily: (family: Member[]) => void;
+  /** 우리 집 기록을 지우는 때. 탈퇴하기로 하지 않았으면 null */
+  closesAt: string | null;
   error?: string;
   reload: () => Promise<void>;
   /** 내가 결정할 차례인 요청. 급한 것부터 보여주되, 보고 있는 동안 온 것은 맨 뒤에 붙여 누르려던 버튼이 밀리지 않게 한다. */
@@ -38,6 +40,7 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<FamilyRequest[]>();
   const [mine, setMine] = useState<FamilyRequest[]>([]);
   const [family, setFamilyState] = useState<Member[]>();
+  const [closesAt, setClosesAt] = useState<string | null>(null);
   const locked = useSession().status === 'locked';
   const [error, setError] = useState<string>();
   const known = useRef<{ requests: FamilyRequest[]; family: Member[] }>(undefined);
@@ -74,7 +77,7 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
   const load = useCallback(async (watching: boolean) => {
     const call = ++latest.current;
     try {
-      const [next, nextFamily] = await Promise.all([api.requests(), api.members()]);
+      const [next, nextFamily, closing] = await Promise.all([api.requests(), api.members(), api.closing()]);
       if (call !== latest.current) return;
       if (known.current) {
         announceJoined(known.current.family, nextFamily);
@@ -91,6 +94,7 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
         return watching ? sorted.sort((a, b) => place(a) - place(b)) : sorted;
       });
       setFamilyState(nextFamily);
+      setClosesAt(closing.closesAt);
       setError(undefined);
     } catch (e) {
       if (call === latest.current) setError((e as Error).message);
@@ -118,6 +122,7 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
     data,
     family,
     setFamily,
+    closesAt,
     error,
     reload,
     isMyTurn,
@@ -127,7 +132,7 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
     approvedCount: data?.filter((r) => r.status === 'APPROVED').length ?? 0,
     canRetry: (r: FamilyRequest) =>
       r.requesterId === me.id && (r.status === 'REJECTED' || r.status === 'WITHDRAWN') && !data?.some((next) => next.previousRequestId === r.id),
-  }), [data, mine, family, setFamily, error, reload, isMyTurn, me.id]);
+  }), [data, mine, family, setFamily, closesAt, error, reload, isMyTurn, me.id]);
 
   return <RequestsContext.Provider value={value}>{children}</RequestsContext.Provider>;
 }

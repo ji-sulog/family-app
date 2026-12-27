@@ -1,4 +1,6 @@
 import { Stack } from 'expo-router';
+import { View } from 'react-native';
+import { ClosingBar } from '../../components/ClosingBar';
 import { DecisionProvider } from '../../components/DecisionSheet';
 import { DraftsProvider } from '../../drafts';
 import { UnreadLettersProvider } from '../../letters';
@@ -18,7 +20,10 @@ export default function AppLayout() {
       <RequestsProvider>
         <DecisionProvider>
           <UnreadLettersProvider>
-            <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background }, title: '우리 집 살림' }} />
+            <ClosingBar />
+            <View style={{ flex: 1 }}>
+              <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background }, title: '우리 집 살림' }} />
+            </View>
           </UnreadLettersProvider>
         </DecisionProvider>
       </RequestsProvider>

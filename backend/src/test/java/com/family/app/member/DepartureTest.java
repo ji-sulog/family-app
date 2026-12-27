@@ -1,6 +1,7 @@
 package com.family.app.member;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -14,11 +15,13 @@ import com.family.app.request.ClosureSubmit;
 import com.family.app.request.Decision;
 import com.family.app.request.DecisionService;
 import com.family.app.request.RequestService;
+import com.jayway.jsonpath.JsonPath;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 
 /** 나가기와 가구 탈퇴. 이름까지 바뀌므로 예시 가족 대신 매번 새 가족을 만든다. */
 class DepartureTest extends IntegrationTest {
@@ -40,7 +43,7 @@ class DepartureTest extends IntegrationTest {
         jdbc.update("INSERT INTO family (id, name) VALUES (?, '새집')", FAMILY);
         jdbc.update("""
                 INSERT INTO member (id, family_id, role, name, birth_date, visibility, joined_at) VALUES
-                (101, 100, 'KEEPER', '아내', NULL, NULL, now()), (102, 100, 'KEEPER', '남편', NULL, NULL, now()),
+                (101, 100, 'KEEPER', '아내', NULL, NULL, now() - interval '8 days'), (102, 100, 'KEEPER', '남편', NULL, NULL, now() - interval '8 days'),
                 (103, 100, 'MEMBER', '삼촌', '1990-01-01', 'FULL', now()), (104, 100, 'KEEPER', '할머니', NULL, NULL, NULL)
                 """);
     }
@@ -147,11 +150,68 @@ class DepartureTest extends IntegrationTest {
                 .isBetween(Instant.now().plus(Duration.ofDays(7)).minusSeconds(60), Instant.now().plus(Duration.ofDays(7)));
     }
 
+    /** 아내가 남편의 새 링크를 만들어 직접 연다. 그 뒤로 남편의 이름으로 하는 일은 사실 아내가 하는 것이다. */
+    void herOpensHisLink() throws Exception {
+        String made = post(HER, "/api/members/102/invitation?replace=true", "").getResponse().getContentAsString();
+        assertThat(mvc.post().uri("/api/auth/join").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"token\":\"%s\",\"pin\":\"2580\"}".formatted(JsonPath.<String>read(made, "$.token"))).exchange()).hasStatus(204);
+    }
+
+    void daysAfterHisLink(int days) {
+        jdbc.update("UPDATE member SET joined_at = now() - make_interval(days => ?) WHERE id = 102", days);
+    }
+
+    @Test
+    void 다른_살림지기의_새_링크로_들어가_혼자_탈퇴를_승인할_수_없다() throws Exception {
+        Long id = closure();
+        herOpensHisLink();
+
+        assertThatThrownBy(() -> decisionService.decide(member(HIM), id, Decision.APPROVED, null)).hasMessageContaining("7일이 지나야");
+        daysAfterHisLink(6);
+        assertThatThrownBy(() -> decisionService.decide(member(HIM), id, Decision.APPROVED, null)).hasMessageContaining("7일이 지나야");
+        assertThat(status(id)).isEqualTo("PENDING");
+        assertThat(count("family_closing")).isZero();
+
+        daysAfterHisLink(8);
+        decisionService.decide(member(HIM), id, Decision.APPROVED, null);
+        assertThat(count("family_closing")).isEqualTo(1);
+    }
+
+    @Test
+    void 새_링크로_들어온_살림지기도_탈퇴를_거절하고_다른_요청은_승인할_수_있다() throws Exception {
+        Long id = closure();
+        herOpensHisLink();
+
+        decisionService.decide(member(HIM), allowanceOf(UNCLE), Decision.APPROVED, null);
+        decisionService.decide(member(HIM), id, Decision.REJECTED, "나는 반대");
+
+        assertThat(status(id)).isEqualTo("REJECTED");
+    }
+
+    @Test
+    void 다른_살림지기의_새_링크로_들어가_탈퇴를_올리고_자기가_승인할_수_없다() throws Exception {
+        herOpensHisLink();
+
+        assertThatThrownBy(() -> requestService.submit(member(HIM), new ClosureSubmit(UUID.randomUUID(), "남편인 척", null)))
+                .hasMessageContaining("7일이 지나야");
+        assertThat(count("family_request")).isZero();
+    }
+
+    @Test
+    void 다른_살림지기의_새_링크로_들어가_대신_나가도_바로_혼자_정할_수_없다() throws Exception {
+        herOpensHisLink();
+        departure.leave(member(HIM));
+
+        assertThat(post(HER, "/api/family/closing", PIN)).hasStatus(409);
+        assertThat(count("family_closing")).isZero();
+    }
+
     @Test
     void 살림지기가_혼자면_바로_정하고_취소하면_지워지지_않는다() {
         post(HIM, "/api/me/leave", PIN);
         assertThat(post(HER, "/api/me/leave", PIN)).hasStatus(409);
         assertThat(post(UNCLE, "/api/family/closing", PIN)).hasStatus(403);
+        jdbc.update("UPDATE member SET left_at = now() - interval '8 days' WHERE id = 102");
         assertThat(post(HER, "/api/family/closing", PIN)).hasStatusOk();
 
         assertThat(delete(UNCLE, "/api/family/closing")).hasStatus(403);

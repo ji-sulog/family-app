@@ -66,6 +66,7 @@ public class FamilyRequest {
         if (approvers.stream().anyMatch(a -> !a.isSameFamily(requester))) {
             throw new DomainException(Kind.INVALID, "우리 가족만 결정할 사람으로 고를 수 있어요.");
         }
+        type.requireTrusted(requester, now);
         if (previous != null) {
             previous.requireRetryableBy(requester, type);
             this.previousRequestId = previous.id;
@@ -137,6 +138,9 @@ public class FamilyRequest {
                 .orElseThrow(() -> new DomainException(Kind.FORBIDDEN, "이 요청을 결정할 사람이 아니에요."));
         if (decision == Decision.REJECTED && (comment == null || comment.isBlank())) {
             throw new DomainException(Kind.INVALID, "거절할 때는 이유를 적어주세요.");
+        }
+        if (decision == Decision.APPROVED) {
+            type.requireTrusted(member, now);
         }
         approver.decide(decision, comment, now);
 
