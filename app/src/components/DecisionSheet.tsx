@@ -26,7 +26,7 @@ const caution = (type: FamilyRequest['type'], decision: Decision) => {
     return `승인하면 ${MORE_WHEN_FULL}도 보여요. 보이는 범위는 가족 탭에서 다시 바꿀 수 있어요.`;
   }
   if (decision === 'APPROVED' && type === 'CLOSURE') {
-    return '살림지기가 모두 승인하면 7일 뒤에 우리 집의 요청, 살림, 편지, 사진이 모두 지워져요. 그 전에는 홈에서 취소할 수 있어요.';
+    return '살림지기가 모두 승인하면 7일 뒤에 우리 집의 요청, 살림, 편지, 사진이 모두 지워져요. 그 전에는 화면 맨 위의 경고를 눌러 취소할 수 있어요.';
   }
   return decision === 'APPROVED' && type === 'ALLOWANCE' ? '이 앱에서 돈이 나가지는 않아요. 돈은 승인한 사람이 따로 보내요. 결정하면 바꿀 수 없어요.' : '결정하면 바꿀 수 없어요.';
 };
