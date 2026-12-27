@@ -3,6 +3,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError } from './api';
 import { useSession } from './session';
 
+const onScreen = new Set<() => unknown>();
+/** 알림을 눌렀는데 이미 그 화면이면 옮겨갈 곳이 없어 옛 내용이 남는다. 지금 보이는 것을 모두 다시 부른다. */
+export const refreshScreen = () => onScreen.forEach((reload) => reload());
+export const useRefreshed = (reload: () => unknown) => useFocusEffect(useCallback(() => {
+  onScreen.add(reload);
+  return () => { onScreen.delete(reload); };
+}, [reload]));
+
 /**
  * 화면이 열릴 때와 다시 돌아왔을 때 불러오고, reload로 다시 부른다. 늦게 도착한 이전 응답은 버린다.
  * version이 바뀌어도 다시 부른다. evenLocked는 로그인과 상관없는 것을 볼 때만 쓴다.
@@ -43,6 +51,7 @@ export function useLoad<T>(load: () => Promise<T>, { version, evenLocked }: { ve
   useFocusEffect(useCallback(() => {
     if (!loading.current) void reload();
   }, [reload]));
+  useRefreshed(reload);
 
   // 서버가 거절한 것이 아니라 연결이 안 된 것이면 다시 해볼 만하다
   const canRetry = !(failure instanceof ApiError && failure.status >= 400 && failure.status < 500);

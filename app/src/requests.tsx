@@ -3,6 +3,7 @@ import { AppState } from 'react-native';
 import { api, type FamilyRequest, type Member } from './api';
 import { useToast } from './components/Toast';
 import { josa } from './format';
+import { useRefreshed } from './hooks';
 import { useMe, useSession } from './session';
 
 type Requests = {
@@ -101,6 +102,7 @@ export function RequestsProvider({ children }: { children: ReactNode }) {
     }
   }, [announce, announceJoined, isMyTurn]);
   const reload = useCallback(() => load(false), [load]);
+  useRefreshed(reload);
 
   useEffect(() => {
     if (locked) return;

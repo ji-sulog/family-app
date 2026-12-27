@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 import { api } from './api';
 import { Button, ErrorText, Notice, Section, Sub } from './components/ui';
-import { useSubmit } from './hooks';
+import { refreshScreen, useSubmit } from './hooks';
 import { useMe } from './session';
 
 // shortcut: 웹(홈 화면에 담은 앱 포함)만 된다. 스토어에 올리는 앱은 Expo, 구글, 애플 계정이 있어야 해서 배포할 때 붙인다
@@ -56,7 +56,7 @@ export function usePushSync() {
     if (!supported) return;
     // 새 링크로 다시 들어왔거나 브라우저가 구독을 바꿨을 수 있어, 켜둔 기기는 열 때마다 서버에 다시 알린다
     void current().then((on) => (on && Notification.permission === 'granted' ? subscribe() : undefined)).catch(() => {});
-    const onMessage = (e: MessageEvent) => { if (e.data?.path) router.navigate(e.data.path); };
+    const onMessage = (e: MessageEvent) => { if (e.data?.path) { refreshScreen(); router.navigate(e.data.path); } };
     navigator.serviceWorker.addEventListener('message', onMessage);
     return () => navigator.serviceWorker.removeEventListener('message', onMessage);
   }, [id, router]);
