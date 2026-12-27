@@ -26,6 +26,7 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
             case TOO_MANY -> HttpStatus.TOO_MANY_REQUESTS;
             case LOCKED -> HttpStatus.LOCKED;
             case SWITCHED -> HttpStatus.PRECONDITION_FAILED;
+            case UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
         };
         return ProblemDetail.forStatusAndDetail(status, e.getMessage());
     }

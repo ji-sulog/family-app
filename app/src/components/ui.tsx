@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useRouter } from 'expo-router';
-import { type ComponentProps, type ReactNode, useId, useState } from 'react';
+import { type ComponentProps, createContext, type ReactNode, useContext, useId, useState } from 'react';
 import {
   ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, type TextInputProps, View,
 } from 'react-native';
@@ -10,6 +10,9 @@ import { Dojangi, type Mood } from './Dojangi';
 import { Text } from './Text';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
+
+/** 화면 바닥에 떠 있는 버튼의 높이. 마지막 내용이 버튼에 가리지 않게 그만큼 비워둔다. */
+export const FloatingSpace = createContext(0);
 
 /** 모든 화면의 틀. 큰 제목이 있고, 아래로 내용이 스크롤된다. */
 export function Screen({ title, sub, back, top, mood, header, footer, note, error, onRefresh, children }: {
@@ -32,6 +35,7 @@ export function Screen({ title, sub, back, top, mood, header, footer, note, erro
 }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const floating = useContext(FloatingSpace);
   const [refreshing, setRefreshing] = useState(false);
   const refresh = async () => {
     setRefreshing(true);
@@ -63,7 +67,7 @@ export function Screen({ title, sub, back, top, mood, header, footer, note, erro
           {sub && <Text style={styles.headerSub}>{sub}</Text>}
           {header}
         </View>
-        <View style={styles.content}>{children}</View>
+        <View style={[styles.content, { paddingBottom: 32 + floating }]}>{children}</View>
       </ScrollView>
       {footer && (
         <View style={[styles.footer, { paddingBottom: insets.bottom + 12 }]}>
@@ -264,7 +268,7 @@ const styles = StyleSheet.create({
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 44 },
   title: { flexShrink: 1, minWidth: 0, color: colors.ink, fontSize: 26, lineHeight: 35, fontWeight: '700', letterSpacing: -0.4 },
   headerSub: { color: colors.sub, fontSize: 15, lineHeight: 22 },
-  content: { padding: 20, paddingBottom: 32, gap: 24 },
+  content: { padding: 20, gap: 24 },
   footerButtons: { flexDirection: 'row', gap: 10 },
   footer: { gap: 10, paddingHorizontal: 20, paddingTop: 12, backgroundColor: colors.card, borderTopWidth: 1, borderColor: colors.line },
   iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
@@ -273,9 +277,9 @@ const styles = StyleSheet.create({
   plain: { backgroundColor: colors.card, borderWidth: 1.5, borderColor: colors.line },
   ink: { backgroundColor: colors.ink },
   buttonText: { flexShrink: 1, minWidth: 0, textAlign: 'center', top: 1, fontSize: 16, fontWeight: '700' },
-  chip: { minHeight: 44, flexDirection: 'row', gap: 4, alignItems: 'center', paddingHorizontal: 15, borderRadius: 22, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card },
+  chip: { maxWidth: '100%', minHeight: 44, paddingVertical: 6, flexDirection: 'row', gap: 4, alignItems: 'center', paddingHorizontal: 15, borderRadius: 22, borderWidth: 1.5, borderColor: colors.line, backgroundColor: colors.card },
   chipOn: { backgroundColor: colors.ink, borderColor: colors.ink },
-  chipText: { top: 1, color: colors.ink, fontSize: 15 },
+  chipText: { flexShrink: 1, top: 1, color: colors.ink, fontSize: 15 },
   label: { color: colors.ink, fontSize: 15, fontWeight: '700' },
   input: { minHeight: 52, borderWidth: 1.5, borderColor: colors.field, borderRadius: 18, paddingHorizontal: 16, paddingVertical: 13, fontSize: 16, fontFamily: 'Seed', color: colors.ink, backgroundColor: colors.card, outlineStyle: 'none' as never },
   inputBig: { fontSize: 30, fontFamily: 'SeedBold', minHeight: 68, letterSpacing: -0.5 },

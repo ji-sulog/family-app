@@ -97,6 +97,12 @@ export type Photo = {
 
 export type PhotoPage = { photos: Photo[]; hasMore: boolean };
 
+/** 사용 설명서의 한 항목. body는 설명서에 적힌 그대로다. only는 그 역할만 할 수 있는 일이라는 뜻이다. */
+export type HelperItem = { title: string; only: Member['role'] | null; body: string };
+
+/** 도우미가 찾은 것. 가까운 항목이 없으면 items가 비어 있다. danger는 위험하다는 말에 먼저 보여줄 안내다. */
+export type HelperFound = { danger: string | null; items: HelperItem[] };
+
 export class ApiError extends Error {
   constructor(message: string, readonly status: number) {
     super(message);
@@ -215,6 +221,11 @@ export const api = {
   cancelClosing: () => call<void>('DELETE', '/api/family/closing'),
   leave: (pin: string) => call<void>('POST', '/api/me/leave', { pin }),
   withdraw: (id: number) => call<FamilyRequest>('POST', `/api/requests/${id}/withdraw`),
+  /** 모델이 연결되어 있지 않으면 꺼져 있다. */
+  /** lab: AI가 답을 쓰는 실험실이 켜져 있는지 */
+  helper: () => call<{ on: boolean; lab: boolean }>('GET', '/api/helper'),
+  searchHelper: (question: string) => call<HelperFound>('POST', '/api/helper/search', { question }),
+  writeHelper: (question: string) => call<{ answer: string }>('POST', '/api/helper/answers', { question }),
   pushKey: () => call<{ publicKey: string }>('GET', '/api/push/key'),
   pushOn: (body: { endpoint: string; publicKey: string; authSecret: string }) => call<void>('PUT', '/api/push', body),
   pushOff: (endpoint: string) => call<void>('POST', '/api/push/off', { endpoint }),

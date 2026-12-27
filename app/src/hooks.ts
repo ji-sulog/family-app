@@ -1,5 +1,6 @@
 import { useFocusEffect, useNavigation } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Platform } from 'react-native';
 import { ApiError } from './api';
 import { useSession } from './session';
 
@@ -89,4 +90,33 @@ export function useSubmit(doing?: string) {
   }
 
   return { busy, error, submit };
+}
+
+/** 웹에서 뒤로 가기를 누르면 앞 화면으로 가지 않고 창만 닫는다. 앱에서는 Modal의 onRequestClose가 한다. */
+export function useBackToClose(onBack: (() => void) | undefined) {
+  const latest = useRef(onBack);
+  latest.current = onBack;
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    // 같은 주소를 한 번 더 쌓아서, 뒤로 가도 이 화면에 머문다
+    const stack = () => window.history.pushState(window.history.state, '');
+    let open = true;
+    const onPop = (e: Event) => {
+      e.stopImmediatePropagation(); // 라우터보다 먼저 받아서, 화면이 바뀌지 않게 한다
+      if (open && !latest.current) return stack(); // 보내는 중에는 닫지 않는다
+      window.removeEventListener('popstate', onPop, true);
+      if (open) {
+        open = false;
+        latest.current?.();
+      }
+    };
+    stack();
+    window.addEventListener('popstate', onPop, true);
+    return () => {
+      if (!open) return;
+      // 버튼으로 닫았으면 쌓아둔 주소를 거둔다. 이때 오는 popstate도 onPop이 받아서 버린다
+      open = false;
+      window.history.back();
+    };
+  }, []);
 }

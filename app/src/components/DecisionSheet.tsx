@@ -1,9 +1,9 @@
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, type ReactNode, useCallback, useContext, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api, type FamilyRequest } from '../api';
 import { josa, MORE_WHEN_FULL, won } from '../format';
-import { useSubmit } from '../hooks';
+import { useBackToClose, useSubmit } from '../hooks';
 import { useRequests } from '../requests';
 import { useMe, useSession } from '../session';
 import { colors, PHONE } from '../theme';
@@ -46,35 +46,6 @@ export function DecisionProvider({ children }: { children: ReactNode }) {
       {open && <DecisionSheet {...open} onClose={() => setOpen(undefined)} />}
     </DecideContext.Provider>
   );
-}
-
-/** 웹에서 뒤로 가기를 누르면 앞 화면으로 가지 않고 창만 닫는다. 앱에서는 Modal의 onRequestClose가 한다. */
-function useBackToClose(onBack: (() => void) | undefined) {
-  const latest = useRef(onBack);
-  latest.current = onBack;
-  useEffect(() => {
-    if (Platform.OS !== 'web') return;
-    // 같은 주소를 한 번 더 쌓아서, 뒤로 가도 이 화면에 머문다
-    const stack = () => window.history.pushState(window.history.state, '');
-    let open = true;
-    const onPop = (e: Event) => {
-      e.stopImmediatePropagation(); // 라우터보다 먼저 받아서, 화면이 바뀌지 않게 한다
-      if (open && !latest.current) return stack(); // 보내는 중에는 닫지 않는다
-      window.removeEventListener('popstate', onPop, true);
-      if (open) {
-        open = false;
-        latest.current?.();
-      }
-    };
-    stack();
-    window.addEventListener('popstate', onPop, true);
-    return () => {
-      if (!open) return;
-      // 버튼으로 닫았으면 쌓아둔 주소를 거둔다. 이때 오는 popstate도 onPop이 받아서 버린다
-      open = false;
-      window.history.back();
-    };
-  }, []);
 }
 
 /** 승인과 반려는 되돌릴 수 없어 한 번 더 확인한다. 종류가 달라도 같은 창에서 결정한다. */

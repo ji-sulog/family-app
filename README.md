@@ -51,12 +51,15 @@ flowchart TB
         ADMIN["관리자<br/>admin"]
         CORE["결정과 살림<br/>request, allowance, spending"]
         TALK["소통<br/>letter, photo"]
+        HELP["도우미<br/>helper"]
         COMMON["공통<br/>member, auth, push, common"]
         ADMIN --> CORE & TALK & COMMON
         CORE --> COMMON
         TALK --> COMMON
+        HELP --> COMMON
     end
     API --> DB[("PostgreSQL")]
+    HELP -.->|글의 뜻 견주기| OLLAMA["Ollama (같은 서버)"]
     COMMON -.->|웹 푸시| PUSH["브라우저의 푸시 서비스"]
 ```
 
@@ -74,7 +77,7 @@ flowchart TB
 - [왜 이렇게 짰나](docs/notes.md): 단계별 핵심 코드, 다르게 짜면 생기는 문제, 예상 질문과 답
 - [설계서](docs/design.md): 무엇을 넣고 뺐는지와 그 까닭
 - [작업일지](docs/worklog.md): 최근에 한 일과 찾아서 고친 결함
-- [사용 설명서](backend/src/main/resources/manual.md): 앱을 쓰는 가족을 위한 글. 만들 예정인 도우미 챗봇도 이 설명서로 답한다
+- [사용 설명서](backend/src/main/resources/manual.md): 앱을 쓰는 가족을 위한 글. 도우미 챗봇도 이 설명서로 답한다
 
 아직 배포하지 않았다. 실제 폰에서도 아직 확인하지 않았다. 남은 일은 [notes.md](docs/notes.md)의 "아직 없는 것"에 있다.
 
@@ -100,6 +103,21 @@ npm run web
 
 직접 가입해보려면 가족 탭에서 로그아웃하고 "우리 가족을 새로 만들래요"를 누른다. 가족 탭에서 다른 가족을 등록하고 초대 링크를 만든 뒤, 시크릿 창에서 열면 그 사람으로 시작할 수 있다.
 
+## 도우미 챗봇 켜기
+
+오른쪽 아래의 도장이를 누르면 사용 설명서에서 맞는 항목을 찾아준다. AI 모델은 이 PC에서 돌리므로 [Ollama](https://ollama.com)가 필요하다. 주소를 넣지 않으면 꺼져 있고 도장이도 보이지 않는다.
+
+```powershell
+ollama pull bge-m3            # 항목 찾기 (메모리 약 1.2GB)
+ollama pull gemma4:e2b-it-qat # [실험실] AI가 답 쓰기 (약 3.7GB). 안 받으면 아래 두 번째 줄을 뺀다
+
+# 백엔드를 켤 터미널에서
+$env:APP_HELPER_OLLAMAURL = "http://127.0.0.1:11434"
+$env:APP_HELPER_WRITEMODEL = "gemma4:e2b-it-qat"
+```
+
+백엔드가 켜지고 설명서를 읽는 30초쯤 뒤부터 도장이가 보인다.
+
 ## 테스트
 
 Docker가 켜져 있어야 한다. 테스트용 PostgreSQL은 알아서 뜨고 사라진다.
@@ -107,6 +125,13 @@ Docker가 켜져 있어야 한다. 테스트용 PostgreSQL은 알아서 뜨고 �
 ```powershell
 cd backend
 .\gradlew.bat test
+```
+
+도우미가 항목을 잘 찾는지는 진짜 모델이 있어야 잴 수 있어서, Ollama의 주소를 줄 때만 돈다.
+
+```powershell
+$env:HELPER_OLLAMA_URL = "http://127.0.0.1:11434"
+.\gradlew.bat test --tests '*HelperQualityTest' -i
 ```
 
 앱은 타입 검사와 화면 테스트를 돌린다. 이쪽은 Docker가 필요 없다.

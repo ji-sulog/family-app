@@ -35,7 +35,7 @@ export class Server {
       'GET /api/family/closing': () => ({ closesAt: null }),
       'GET /api/letters/unread': () => ({ count: 0, senders: [] }),
       'GET /api/photos': () => ({ photos: [], hasMore: false }),
-      'GET /api/helper': () => ({ on: false }),
+      'GET /api/helper': () => ({ on: false, lab: false }),
       'GET /api/spending/달': () => ({ month: '2026-12', visibility: null, expenses: [], allowances: [], total: null, lastChanges: [] }),
       ...Object.fromEntries(requests.map((r) => [`GET /api/requests/${r.id}`, () => this.requests.find((now) => now.id === r.id)])),
       ...answers,
@@ -46,7 +46,7 @@ export class Server {
       this.sent.push({ to, body });
       try {
         if (!all[to]) throw new Refusal(404, `가짜 서버에 없는 주소: ${to}`);
-        const result = all[to](body);
+        const result = await all[to](body);
         return { ok: true, status: 200, text: async () => JSON.stringify(result) ?? '' };
       } catch (e) {
         if (!(e instanceof Refusal)) throw e;
