@@ -1,13 +1,13 @@
 package com.family.app.letter;
 
 import java.time.Clock;
+import java.time.ZonedDateTime;
 import java.util.List;
 
 import com.family.app.common.DomainException;
 import com.family.app.common.DomainException.Kind;
 import com.family.app.member.Member;
 import com.family.app.member.MemberRepository;
-import com.family.app.push.Notice;
 
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
@@ -32,8 +32,9 @@ class LetterWriter {
     @Transactional
     LetterView save(Member sender, LetterSend cmd) {
         Letter letter = letters.saveAndFlush(cmd.replyToId() == null ? write(sender, cmd) : reply(sender, cmd));
-        events.publishEvent(new Notice(letter.getRecipients().stream().map(r -> r.getMember().getId()).toList(),
-                sender.getName() + ": 편지를 보냈어요", "/letters"));
+        if (letter.isNotified()) {
+            events.publishEvent(letter.notice());
+        }
         return LetterView.of(letter, sender);
     }
 
@@ -42,7 +43,7 @@ class LetterWriter {
         if (recipients.size() != cmd.recipientIds().size()) {
             throw new DomainException(Kind.INVALID, "우리 가족에게만 보낼 수 있어요.");
         }
-        return new Letter(sender, recipients, cmd.body(), cmd.idempotencyKey(), clock.instant());
+        return new Letter(sender, recipients, cmd.body(), cmd.arriveOn(), cmd.idempotencyKey(), ZonedDateTime.now(clock));
     }
 
     private Letter reply(Member sender, LetterSend cmd) {
@@ -50,6 +51,6 @@ class LetterWriter {
             throw new DomainException(Kind.INVALID, "답장은 편지를 보낸 사람에게만 갈 수 있어요.");
         }
         return letters.findById(cmd.replyToId()).orElseThrow(Letter::notReceived)
-                .reply(sender, cmd.body(), cmd.idempotencyKey(), clock.instant());
+                .reply(sender, cmd.body(), cmd.arriveOn(), cmd.idempotencyKey(), ZonedDateTime.now(clock));
     }
 }

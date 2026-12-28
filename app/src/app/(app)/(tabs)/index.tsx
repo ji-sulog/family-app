@@ -75,7 +75,7 @@ export default function Home() {
       )}
 
       {!!unread?.count && (
-        <Notice mood="hello" title={`${josa(unread.senders.join(', '), '이', '가')} 편지를 보냈어요`} text={`안 읽은 편지가 ${unread.count}통 있어요.`}>
+        <Notice mood="hello" title={unread.senders.includes(me.name) ? '편지가 도착했어요' : `${josa(unread.senders.join(', '), '이', '가')} 편지를 보냈어요`} text={`안 읽은 편지가 ${unread.count}통 있어요.`}>
           <Button kind="plain" icon="mail-outline" label="편지 보러 가기" onPress={() => router.push('/letters')} />
         </Notice>
       )}

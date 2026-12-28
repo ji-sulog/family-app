@@ -4,16 +4,10 @@ import { View } from 'react-native';
 import { api, type Member } from '../../../api';
 import { useToast } from '../../../components/Toast';
 import { Button, Chip, Field, Label, Row, Screen, Sub } from '../../../components/ui';
+import { toDate } from '../../../format';
 import { useMoveIfHere, useSubmit } from '../../../hooks';
 import { useRequests } from '../../../requests';
 import { useMe } from '../../../session';
-
-/** 숫자 8자리를 날짜로. 2월 30일처럼 없는 날이면 null */
-function toDate(text: string) {
-  const iso = `${text.slice(0, 4)}-${text.slice(4, 6)}-${text.slice(6, 8)}`;
-  const date = new Date(`${iso}T00:00:00Z`);
-  return text.length === 8 && !Number.isNaN(date.getTime()) && date.toISOString().startsWith(iso) ? iso : null;
-}
 
 export default function NewMember() {
   const router = useRouter();

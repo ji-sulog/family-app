@@ -10,6 +10,16 @@ export const comma = (value: string) => (value ? Number(value).toLocaleString('k
 /** 서버와 같은 한국 시간 기준의 이번 달. 예: 2026-12 */
 export const thisMonth = () => new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 7);
 
+/** 서버와 같은 한국 시간 기준으로 며칠 뒤의 날짜. 예: 2026-12-28 */
+export const kstDate = (daysLater: number) => new Date(Date.now() + (9 + daysLater * 24) * 60 * 60 * 1000).toISOString().slice(0, 10);
+
+/** 숫자 8자리를 날짜로. 2월 30일처럼 없는 날이면 null */
+export function toDate(text: string) {
+  const iso = `${text.slice(0, 4)}-${text.slice(4, 6)}-${text.slice(6, 8)}`;
+  const date = new Date(`${iso}T00:00:00Z`);
+  return text.length === 8 && !Number.isNaN(date.getTime()) && date.toISOString().startsWith(iso) ? iso : null;
+}
+
 export function addMonth(month: string, step: number) {
   const [year, m] = month.split('-').map(Number);
   return new Date(Date.UTC(year, m - 1 + step, 1)).toISOString().slice(0, 7);

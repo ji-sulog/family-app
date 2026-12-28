@@ -73,11 +73,16 @@ export type LetterEnvelope = {
   /** 답장이 아니면 null */
   replyToId: number | null;
   sentAt: string;
+  /** 받은 사람에게 보이기 시작하는 때. 예약하지 않았으면 sentAt과 같다. */
+  arrivesAt: string;
   /** readAt은 보낸 사람은 모두의 것을, 받은 사람은 자기 것만 본다. */
   recipients: { memberId: number; name: string; readAt: string | null }[];
 };
 
 export type Letter = LetterEnvelope & { body: string };
+
+/** 쓴 사람만 읽는다. version은 고칠 때 보고 있던 글이 최신인지 확인하는 번호다. */
+export type Memo = { id: number; body: string; version: number; writtenAt: string };
 
 export type UnreadLetters = { count: number; senders: string[] };
 
@@ -237,8 +242,13 @@ export const api = {
     await call<void>('POST', `/api/letters/${id}/read`);
     return call<Letter>('GET', `/api/letters/${id}`);
   },
-  sendLetter: (body: { idempotencyKey: string; body: string; recipientIds: number[]; replyToId: number | null }) =>
+  sendLetter: (body: { idempotencyKey: string; body: string; recipientIds: number[]; replyToId: number | null; arriveOn: string | null }) =>
     call<Letter>('POST', '/api/letters', body),
+  memos: (before?: number) => call<{ entries: Memo[]; hasMore: boolean }>('GET', `/api/memo${before ? `?before=${before}` : ''}`),
+  memo: (id: number) => call<Memo>('GET', `/api/memo/${id}`),
+  writeMemo: (body: { idempotencyKey: string; body: string }) => call<Memo>('POST', '/api/memo', body),
+  editMemo: (id: number, body: { version: number; body: string }) => call<Memo>('PUT', `/api/memo/${id}`, body),
+  removeMemo: (id: number) => call<void>('DELETE', `/api/memo/${id}`),
   photos: (before?: number) => call<PhotoPage>('GET', `/api/photos${before ? `?before=${before}` : ''}`),
   photo: (id: number) => call<Photo>('GET', `/api/photos/${id}`),
   /** 주소만으로는 열리지 않게, 그림도 다른 요청처럼 로그인한 사람으로 받아온다. */

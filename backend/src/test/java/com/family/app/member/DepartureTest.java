@@ -70,12 +70,14 @@ class DepartureTest extends IntegrationTest {
         Long waiting = allowanceOf(UNCLE);
         jdbc.update("INSERT INTO account (member_id, login_id, password_hash) VALUES (103, 'uncle', 'x')");
         jdbc.update("INSERT INTO invitation (member_id, code_hash, expires_at, issued_by) VALUES (104, 'h', now(), 103)");
+        jdbc.update("INSERT INTO memo (member_id, body, idempotency_key, written_at) VALUES (101, '아내의 메모', 'a', now()), (103, '삼촌의 메모', 'b', now())");
 
         assertThat(post(UNCLE, "/api/me/leave", PIN)).hasStatus(204);
 
         assertThat(jdbc.queryForMap("SELECT name, birth_date FROM member WHERE id = 103"))
                 .containsEntry("name", "나간 가족").containsEntry("birth_date", null);
         assertThat(count("account") + count("invitation")).isZero();
+        assertThat(jdbc.queryForList("SELECT body FROM memo", String.class)).containsExactly("아내의 메모");
         assertThat(get(UNCLE, "/api/me")).hasStatus(401);
         assertThat(status(waiting)).isEqualTo("WITHDRAWN");
         assertThat(get(HER, "/api/members")).bodyJson().extractingPath("$").asArray().hasSize(3);
@@ -84,6 +86,21 @@ class DepartureTest extends IntegrationTest {
         String month = java.time.YearMonth.now(java.time.ZoneId.of("Asia/Seoul")).toString();
         assertThat(get(HER, "/api/spending/" + month)).bodyJson().extractingPath("$.total").isEqualTo(3000);
         assertThat(get(HER, "/api/spending/2020-01")).bodyJson().extractingPath("$.allowances").asArray().isEmpty();
+    }
+
+    @Test
+    void 나가면_받은_편지는_남고_도착_전_편지와_나에게_쓴_편지는_지워진다() {
+        jdbc.update("""
+                INSERT INTO letter (id, sender_id, body, idempotency_key, sent_at, arrives_at) VALUES
+                (900, 103, '받은 편지', 'a', now(), now()), (901, 103, '생일 편지', 'b', now(), now() + interval '1 day'),
+                (902, 103, '나에게', 'c', now(), now()), (903, 101, '삼촌에게', 'd', now(), now() + interval '1 day')
+                """);
+        jdbc.update("INSERT INTO letter_recipient (letter_id, member_id) VALUES (900, 101), (901, 101), (902, 103), (903, 103)");
+
+        assertThat(post(UNCLE, "/api/me/leave", PIN)).hasStatus(204);
+
+        assertThat(jdbc.queryForList("SELECT id FROM letter ORDER BY id", Long.class)).containsExactly(900L, 903L);
+        assertThat(count("letter_recipient")).isEqualTo(2);
     }
 
     @Test
@@ -236,7 +253,7 @@ class DepartureTest extends IntegrationTest {
         assertThat(rows("SELECT count(*) FROM family WHERE id = 100")).isZero();
         assertThat(count("member")).isEqualTo((int) others);
         assertThat(jdbc.queryForList("SELECT id FROM family_request", Long.class)).containsExactly(id);
-        for (String table : new String[] {"letter", "letter_recipient", "photo", "photo_image", "allowance_entry", "family_expense",
+        for (String table : new String[] {"letter", "letter_recipient", "memo", "photo", "photo_image", "allowance_entry", "family_expense",
                 "spending_change", "account", "pin", "invitation", "push_subscription", "helper_usage", "family_closing"}) {
             assertThat(count(table)).as(table).isZero();
         }
@@ -249,7 +266,7 @@ class DepartureTest extends IntegrationTest {
                 SELECT DISTINCT conrelid::regclass::text FROM pg_constraint
                 WHERE contype = 'f' AND confrelid IN ('family'::regclass, 'member'::regclass) ORDER BY 1
                 """, String.class)).containsExactly("account", "allowance_entry", "family_closing", "family_expense", "family_request",
-                "helper_usage", "invitation", "letter", "letter_recipient", "member", "photo", "pin", "push_subscription", "request_approver", "spending_change");
+                "helper_usage", "invitation", "letter", "letter_recipient", "member", "memo", "photo", "pin", "push_subscription", "request_approver", "spending_change");
     }
 
     private void fillEveryTable() {
@@ -266,9 +283,10 @@ class DepartureTest extends IntegrationTest {
         jdbc.update("INSERT INTO helper_usage VALUES (103, now(), 1)");
         jdbc.update("INSERT INTO pin (member_id, pin_hash) VALUES (101, 'x')");
         jdbc.update("INSERT INTO invitation (member_id, code_hash, expires_at, issued_by) VALUES (104, 'h', now(), 101)");
-        jdbc.update("INSERT INTO letter (id, sender_id, body, idempotency_key, sent_at) VALUES (900, 101, '안녕', 'a', now())");
-        jdbc.update("INSERT INTO letter (id, sender_id, reply_to_id, body, idempotency_key, sent_at) VALUES (901, 103, 900, '응', 'b', now())");
+        jdbc.update("INSERT INTO letter (id, sender_id, body, idempotency_key, sent_at, arrives_at) VALUES (900, 101, '안녕', 'a', now(), now())");
+        jdbc.update("INSERT INTO letter (id, sender_id, reply_to_id, body, idempotency_key, sent_at, arrives_at) VALUES (901, 103, 900, '응', 'b', now(), now())");
         jdbc.update("INSERT INTO letter_recipient (letter_id, member_id) VALUES (900, 103), (901, 101)");
+        jdbc.update("INSERT INTO memo (member_id, body, idempotency_key, written_at) VALUES (103, '혼잣말', 'd', now())");
         jdbc.update("INSERT INTO photo (id, family_id, uploader_id, caption, width, height, idempotency_key, uploaded_at) VALUES (900, 100, 103, '', 1, 1, 'p', now())");
         jdbc.update("INSERT INTO photo_image (photo_id, size, jpeg) VALUES (900, 'FULL', 'x')");
     }

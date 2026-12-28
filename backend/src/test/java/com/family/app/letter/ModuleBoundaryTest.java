@@ -40,6 +40,14 @@ class ModuleBoundaryTest {
     }
 
     @Test
+    void 메모는_공통만_알고_아무도_메모를_모른다() throws IOException {
+        assertThat(used("memo")).isSubsetOf("memo", "common", "member");
+        for (String module : new String[] {"request", "allowance", "spending", "common", "member", "auth", "push", "letter", "photo", "helper", "admin"}) {
+            assertThat(used(module)).as(module).doesNotContain("memo");
+        }
+    }
+
+    @Test
     void 도우미는_공통만_알고_아무도_도우미를_모른다() throws IOException {
         assertThat(used("helper")).isSubsetOf("helper", "common", "member");
         for (String module : new String[] {"request", "allowance", "spending", "common", "member", "auth", "push", "letter", "photo", "admin"}) {

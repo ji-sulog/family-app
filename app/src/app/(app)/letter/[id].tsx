@@ -2,13 +2,12 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { api } from '../../../api';
 import { Avatar } from '../../../components/Avatar';
-import { Text } from '../../../components/Text';
+import { Paper } from '../../../components/Paper';
 import { Button, Card, LoadState, Screen, Sub, TextLink } from '../../../components/ui';
-import { dateTime, josa } from '../../../format';
+import { dateTime, day, josa } from '../../../format';
 import { useLoad } from '../../../hooks';
 import { useUnreadLetters } from '../../../letters';
 import { useMe } from '../../../session';
-import { colors } from '../../../theme';
 
 export default function LetterScreen() {
   const id = Number(useLocalSearchParams<{ id: string }>().id);
@@ -23,17 +22,19 @@ export default function LetterScreen() {
 
   if (!l) return <Screen title="편지" back="/letters"><LoadState loaded={false} error={error} onRetry={reload} /></Screen>;
   const mine = l.senderId === me.id;
+  const toSelf = mine && l.recipients.some((r) => r.memberId === me.id);
+  const reserved = l.arrivesAt !== l.sentAt;
+  const waiting = new Date(l.arrivesAt) > new Date();
   const what = l.replyToId ? '답장' : '편지';
   const others = l.recipients.filter((r) => r.memberId !== me.id).map((r) => r.name).join(', ');
 
   return (
-    <Screen title={mine ? `${others}에게 보낸 ${what}` : `${l.senderName}의 ${what}`} sub={dateTime(l.sentAt)} back="/letters" onRefresh={reload}
+    <Screen title={toSelf ? '나에게 쓴 편지' : mine ? `${others}에게 보낸 ${what}` : `${l.senderName}의 ${what}`} sub={dateTime(mine && !toSelf ? l.sentAt : l.arrivesAt)} back="/letters" onRefresh={reload}
       footer={!mine && <Button icon="create-outline" label="답장 쓰기" onPress={() => router.push(`/new/letter?reply=${l.id}`)} />}>
       <LoadState loaded error={error} onRetry={reload} />
-      <View style={styles.paper}>
-        <Text selectable style={styles.body}>{l.body}</Text>
-      </View>
-      {mine ? (
+      <Paper>{l.body}</Paper>
+      {reserved && (waiting ? <Sub>{day(new Date(l.arrivesAt))} 아침 8시에 도착해요.</Sub> : <Sub>{dateTime(l.sentAt)}에 써둔 편지예요.</Sub>)}
+      {toSelf || waiting ? null : mine ? (
         <Card>
           {l.recipients.map((r) => (
             <View key={r.memberId} style={styles.person}>
@@ -51,7 +52,5 @@ export default function LetterScreen() {
 }
 
 const styles = StyleSheet.create({
-  paper: { minHeight: 240, padding: 22, backgroundColor: colors.card, borderRadius: 12, borderWidth: 1, borderColor: colors.line },
-  body: { color: colors.ink, fontSize: 17, lineHeight: 30 },
   person: { flexDirection: 'row', alignItems: 'center', gap: 10 },
 });

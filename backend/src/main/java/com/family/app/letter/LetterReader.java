@@ -1,6 +1,7 @@
 package com.family.app.letter;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -38,16 +39,23 @@ class LetterReader {
     LetterPage list(Member me, Box box, long before) {
         Limit oneMore = Limit.of(PAGE_SIZE + 1);
         List<Letter> found = switch (box) {
-            case RECEIVED -> letters.findReceived(me.getId(), before, oneMore);
+            case RECEIVED -> received(me, before, oneMore);
             case SENT -> letters.findBySenderIdAndIdLessThanOrderByIdDesc(me.getId(), before, oneMore);
         };
         return new LetterPage(found.stream().limit(PAGE_SIZE).map(l -> LetterSummary.of(l, me)).toList(),
                 found.size() > PAGE_SIZE);
     }
 
+    /** before가 처음 값이면 지금까지 도착한 것부터, 아니면 그 편지보다 먼저 도착한 것부터 준다. */
+    private List<Letter> received(Member me, long before, Limit limit) {
+        Instant now = clock.instant();
+        Instant until = before == Long.MAX_VALUE ? now : letters.findArrival(before, me.getId(), now).orElse(Instant.EPOCH);
+        return letters.findReceived(me.getId(), until, before, limit);
+    }
+
     /** 읽음으로 바꾸지 않는다. 읽음은 markRead로 따로 남긴다. */
     LetterView get(Member me, Long id) {
-        return letters.findById(id).filter(l -> l.isReadableBy(me)).map(l -> LetterView.of(l, me))
+        return letters.findById(id).filter(l -> l.isReadableBy(me, clock.instant())).map(l -> LetterView.of(l, me))
                 .orElseThrow(() -> new DomainException(Kind.NOT_FOUND, "편지를 찾을 수 없어요."));
     }
 
@@ -56,7 +64,7 @@ class LetterReader {
     }
 
     Unread unread(Member me) {
-        List<String> senders = letters.findUnreadSenders(me.getId());
+        List<String> senders = letters.findUnreadSenders(me.getId(), clock.instant());
         return new Unread(senders.size(), senders.stream().distinct().toList());
     }
 

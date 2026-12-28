@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -14,11 +16,15 @@ import java.util.stream.IntStream;
 import com.family.app.IntegrationTest;
 import com.family.app.common.DomainException;
 import com.family.app.member.Member;
+import com.family.app.push.Notice;
 
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 
+@RecordApplicationEvents
 class LetterTest extends IntegrationTest {
 
     static final String BODY = "말로 하기 어려워서 적어요";
@@ -27,9 +33,13 @@ class LetterTest extends IntegrationTest {
     LetterService service;
     @Autowired
     LetterReader reader;
+    @Autowired
+    LetterDelivery delivery;
+    @Autowired
+    ApplicationEvents events;
 
     static LetterSend letter(UUID key, Long... to) {
-        return new LetterSend(key, BODY, Set.of(to), null);
+        return new LetterSend(key, BODY, Set.of(to), null, null);
     }
 
     long send(long from, Long... to) {
@@ -37,7 +47,20 @@ class LetterTest extends IntegrationTest {
     }
 
     LetterView reply(long from, Long letterId, Long... to) {
-        return service.submit(member(from), new LetterSend(UUID.randomUUID(), "답장", Set.of(to), letterId));
+        return service.submit(member(from), new LetterSend(UUID.randomUUID(), "답장", Set.of(to), letterId, null));
+    }
+
+    static LocalDate today() {
+        return LocalDate.now(ZoneId.of("Asia/Seoul"));
+    }
+
+    long schedule(long from, LocalDate arriveOn, Long... to) {
+        return service.submit(member(from), new LetterSend(UUID.randomUUID(), BODY, Set.of(to), null, arriveOn)).envelope().id();
+    }
+
+    /** 시계를 돌리는 대신 도착할 때를 앞당긴다. */
+    void arrive(long id) {
+        jdbc.update("UPDATE letter SET arrives_at = now() - interval '1 second' WHERE id = ?", id);
     }
 
     Instant readAt(long letterId, long memberId) {
@@ -66,14 +89,102 @@ class LetterTest extends IntegrationTest {
     }
 
     @Test
-    void 다른_가족이나_나나_없는_사람이나_아직_들어오지_않은_사람에게는_보낼_수_없다() {
+    void 다른_가족이나_없는_사람이나_아직_들어오지_않은_사람에게는_보낼_수_없다() {
         jdbc.update("INSERT INTO member (id, family_id, role, name) VALUES (100, 1, 'KEEPER', '할머니')");
 
+        // 나에게는 보낼 수 있지만 가족과 함께 고를 수는 없다
         for (Long wrong : new Long[] {NEIGHBOR, MOM, 999L, 100L}) {
             assertThatThrownBy(() -> send(MOM, DAD, wrong)).isInstanceOf(DomainException.class);
         }
         assertThatThrownBy(() -> send(MOM)).isInstanceOf(DomainException.class);
+        assertThatThrownBy(() -> send(MOM, MOM, DAD)).hasMessage("나에게 쓰는 편지는 나만 받을 수 있어요.");
         assertThat(count("letter")).isZero();
+    }
+
+    @Test
+    void 나에게_쓴_편지는_다른_편지처럼_도착하고_가족에게는_없는_편지다() {
+        long id = send(MINJUN, MINJUN);
+
+        assertThat(events.stream(Notice.class)).containsExactly(new Notice(List.of(MINJUN), "나에게 쓴 편지가 도착했어요", "/letters"));
+        assertThat(get(MINJUN, "/api/letters/unread")).bodyJson().extractingPath("$.count").isEqualTo(1);
+        assertThat(get(MINJUN, "/api/letters/" + id)).hasStatusOk().bodyJson().extractingPath("$.body").isEqualTo(BODY);
+        assertThat(get(MOM, "/api/letters/" + id)).hasStatus(404);
+    }
+
+    @Test
+    void 예약한_편지는_도착하기_전까지_받는_사람에게_없는_편지다() {
+        long id = schedule(MOM, today().plusDays(1), DAD);
+        String uri = "/api/letters/" + id;
+
+        assertThat(get(DAD, uri)).hasStatus(404).bodyText().doesNotContain(BODY);
+        assertThat(get(DAD, "/api/letters?box=RECEIVED")).bodyJson().extractingPath("$.letters").asArray().isEmpty();
+        assertThat(get(DAD, "/api/letters/unread")).bodyJson().extractingPath("$.count").isEqualTo(0);
+        assertThat(post(DAD, uri + "/read", "")).hasStatus(204);
+        assertThat(readAt(id, DAD)).isNull();
+        assertThatThrownBy(() -> reply(DAD, id)).hasMessage("받은 편지에만 답장할 수 있어요.");
+        // 보낸 사람은 언제 도착하는지 보고, 가족에게 쓴 것은 다시 읽을 수 있다
+        assertThat(get(MOM, uri)).bodyJson().extractingPath("$.arrivesAt")
+                .isEqualTo(today().plusDays(1).atTime(8, 0).atZone(ZoneId.of("Asia/Seoul")).toInstant().toString());
+
+        arrive(id);
+
+        assertThat(get(DAD, uri)).hasStatusOk();
+        assertThat(get(DAD, "/api/letters/unread")).bodyJson().extractingPath("$.count").isEqualTo(1);
+        assertThat(post(DAD, uri + "/read", "")).hasStatus(204);
+        assertThat(readAt(id, DAD)).isNotNull();
+    }
+
+    @Test
+    void 나에게_예약한_편지는_나도_도착해야_읽는다() {
+        long id = schedule(MOM, today().plusYears(1), MOM);
+
+        assertThat(get(MOM, "/api/letters/" + id)).hasStatus(404).bodyText().doesNotContain(BODY);
+        assertThat(get(MOM, "/api/letters?box=SENT")).bodyJson().extractingPath("$.letters[0].id").isEqualTo((int) id);
+        arrive(id);
+        assertThat(get(MOM, "/api/letters/" + id)).hasStatusOk();
+    }
+
+    @Test
+    void 도착할_날은_내일부터_1년까지다() {
+        for (LocalDate wrong : new LocalDate[] {today().minusDays(1), today(), today().plusYears(1).plusDays(1)}) {
+            assertThatThrownBy(() -> schedule(MOM, wrong, DAD)).hasMessage("도착할 날은 내일부터 1년 안에서 골라주세요.");
+        }
+        assertThat(count("letter")).isZero();
+    }
+
+    @RepeatedTest(5)
+    void 도착_알림은_도착한_뒤에_한_번만_나간다() throws Exception {
+        long id = schedule(MOM, today().plusDays(1), DAD, MINJUN);
+        delivery.announceArrived();
+        assertThat(events.stream(Notice.class)).isEmpty();
+        arrive(id);
+
+        // 서버 두 대가 동시에 찾아도 한쪽만 알린다
+        Callable<Integer> announce = () -> {
+            delivery.announceArrived();
+            return 1;
+        };
+        assertThat(together(announce, announce)).allMatch(r -> r.state() == Future.State.SUCCESS);
+
+        assertThat(events.stream(Notice.class)).singleElement().satisfies(n -> {
+            assertThat(n.memberIds()).containsExactlyInAnyOrder(DAD, MINJUN);
+            assertThat(n.text()).isEqualTo("엄마: 편지를 보냈어요");
+        });
+    }
+
+    @Test
+    void 받은_편지는_쓴_순서가_아니라_도착한_순서로_이어진다() {
+        long early = schedule(MOM, today().plusDays(1), DAD);
+        List<Long> later = IntStream.range(0, 30).mapToObj(i -> send(MOM, DAD)).toList();
+        arrive(early);
+        jdbc.update("UPDATE letter SET arrives_at = now() - interval '1 hour' WHERE id <> ?", early);
+        Member dad = member(DAD);
+
+        var page = reader.list(dad, LetterReader.Box.RECEIVED, Long.MAX_VALUE);
+        assertThat(page.letters().getFirst().id()).isEqualTo(early);
+        assertThat(page.hasMore()).isTrue();
+        var next = reader.list(dad, LetterReader.Box.RECEIVED, page.letters().getLast().id());
+        assertThat(next.letters()).extracting(LetterSummary::id).containsExactly(later.getFirst());
     }
 
     @Test
