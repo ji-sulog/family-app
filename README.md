@@ -107,6 +107,8 @@ npm run web
 
 오른쪽 아래의 도장이를 누르면 사용 설명서에서 맞는 항목을 찾아준다. AI 모델은 이 PC에서 돌리므로 [Ollama](https://ollama.com)가 필요하다. 주소를 넣지 않으면 꺼져 있고 도장이도 보이지 않는다.
 
+작은 모델은 안 되는 일을 된다고 답할 때가 있어서, 설명서 원문을 기본으로 보여주고 AI가 쓴 답(RAG)은 [실험실]로 나눴다. 측정 결과는 [docs/notes.md](docs/notes.md)에 있다.
+
 ```powershell
 ollama pull bge-m3            # 항목 찾기 (메모리 약 1.2GB)
 ollama pull gemma4:e2b-it-qat # [실험실] AI가 답 쓰기 (약 3.7GB). 안 받으면 아래 두 번째 줄을 뺀다
