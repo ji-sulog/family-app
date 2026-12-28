@@ -34,6 +34,7 @@ export class Server {
       'GET /api/requests': () => this.requests,
       'GET /api/family/closing': () => ({ closesAt: null }),
       'GET /api/letters/unread': () => ({ count: 0, senders: [] }),
+      'GET /api/bulletins/now': () => [],
       'GET /api/photos': () => ({ photos: [], hasMore: false }),
       'GET /api/helper': () => ({ on: false, lab: false }),
       'GET /api/spending/달': () => ({ month: '2026-12', visibility: null, expenses: [], allowances: [], total: null, lastChanges: [] }),

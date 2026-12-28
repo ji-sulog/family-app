@@ -253,7 +253,7 @@ class DepartureTest extends IntegrationTest {
         assertThat(rows("SELECT count(*) FROM family WHERE id = 100")).isZero();
         assertThat(count("member")).isEqualTo((int) others);
         assertThat(jdbc.queryForList("SELECT id FROM family_request", Long.class)).containsExactly(id);
-        for (String table : new String[] {"letter", "letter_recipient", "memo", "photo", "photo_image", "allowance_entry", "family_expense",
+        for (String table : new String[] {"letter", "letter_recipient", "memo", "photo", "photo_image", "bulletin", "bulletin_check", "allowance_entry", "family_expense",
                 "spending_change", "account", "pin", "invitation", "push_subscription", "helper_usage", "family_closing"}) {
             assertThat(count(table)).as(table).isZero();
         }
@@ -265,7 +265,7 @@ class DepartureTest extends IntegrationTest {
         assertThat(jdbc.queryForList("""
                 SELECT DISTINCT conrelid::regclass::text FROM pg_constraint
                 WHERE contype = 'f' AND confrelid IN ('family'::regclass, 'member'::regclass) ORDER BY 1
-                """, String.class)).containsExactly("account", "allowance_entry", "family_closing", "family_expense", "family_request",
+                """, String.class)).containsExactly("account", "allowance_entry", "bulletin", "bulletin_check", "family_closing", "family_expense", "family_request",
                 "helper_usage", "invitation", "letter", "letter_recipient", "member", "memo", "photo", "pin", "push_subscription", "request_approver", "spending_change");
     }
 
@@ -289,5 +289,7 @@ class DepartureTest extends IntegrationTest {
         jdbc.update("INSERT INTO memo (member_id, body, idempotency_key, written_at) VALUES (103, '혼잣말', 'd', now())");
         jdbc.update("INSERT INTO photo (id, family_id, uploader_id, caption, width, height, idempotency_key, uploaded_at) VALUES (900, 100, 103, '', 1, 1, 'p', now())");
         jdbc.update("INSERT INTO photo_image (photo_id, size, jpeg) VALUES (900, 'FULL', 'x')");
+        jdbc.update("INSERT INTO bulletin (id, family_id, author_id, body, show_until, idempotency_key, posted_at) VALUES (900, 100, 103, '알림', now(), 'q', now())");
+        jdbc.update("INSERT INTO bulletin_check VALUES (900, 101, now())");
     }
 }

@@ -255,6 +255,21 @@ class AdminTest extends IntegrationTest {
         assertThat(count("photo")).isEqualTo(1);
     }
 
+    @Test
+    void 공지는_가족을_열면_보이고_올리거나_내릴_수는_없다() throws Exception {
+        Cookie admin = admin();
+        String body = "{\"idempotencyKey\":\"%s\",\"body\":\"토요일 6시 출발\",\"showUntil\":\"%s\"}"
+                .formatted(UUID.randomUUID(), java.time.LocalDate.now(java.time.ZoneId.of("Asia/Seoul")));
+        assertThat(post(MOM, "/api/bulletins", body)).hasStatusOk();
+        long id = jdbc.queryForObject("SELECT id FROM bulletin", Long.class);
+
+        assertThat(as(admin, HttpMethod.GET, "/api/admin/families/1?month=" + MONTH)).bodyJson()
+                .extractingPath("$.bulletins[0].body").isEqualTo("토요일 6시 출발");
+        assertThat(as(admin, HttpMethod.GET, "/api/admin/families/2?month=" + MONTH)).bodyJson().extractingPath("$.bulletins").asArray().isEmpty();
+        assertThat(as(admin, HttpMethod.DELETE, "/api/bulletins/" + id)).hasFailed();
+        assertThat(count("bulletin")).isEqualTo(1);
+    }
+
     private long photo() throws Exception {
         var file = new java.io.ByteArrayOutputStream();
         javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(40, 30, java.awt.image.BufferedImage.TYPE_INT_RGB), "jpeg", file);

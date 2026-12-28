@@ -30,6 +30,7 @@ class HelperQualityTest {
         assertThat(measure("나중", report)).as("먼저, 세 개 안에: %s", report).satisfies(n -> assertThat(n[1]).isGreaterThanOrEqualTo(10));
         assertThat(measure("나중에 더한 상관없는 말", report)).as("못 찾는 것이 맞는 말: %s", report).satisfies(n -> assertThat(n[1]).isGreaterThanOrEqualTo(7));
         assertThat(measure("메모와 예약", report)).as("먼저, 세 개 안에: %s", report).satisfies(n -> assertThat(n[1]).isGreaterThanOrEqualTo(5));
+        assertThat(measure("공지", report)).as("먼저, 세 개 안에: %s", report).satisfies(n -> assertThat(n[1]).isGreaterThanOrEqualTo(5));
         report.forEach(System.out::println);
     }
 

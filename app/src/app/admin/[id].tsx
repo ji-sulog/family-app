@@ -7,7 +7,7 @@ import { TYPE } from '../../components/RequestCard';
 import { Text } from '../../components/Text';
 import { useToast } from '../../components/Toast';
 import { Button, Card, ErrorText, Field, IconButton, Label, LoadState, Row, Screen, Section, Sub } from '../../components/ui';
-import { addMonth, changeNote, dateTime, josa, monthName, thisMonth, won } from '../../format';
+import { addMonth, changeNote, dateName, dateTime, josa, monthName, thisMonth, won } from '../../format';
 import { useLoad, useSubmit } from '../../hooks';
 import { useShare, WEB_URL } from '../../share';
 import { colors } from '../../theme';
@@ -41,6 +41,15 @@ export default function AdminFamily() {
           </Section>
           <Section title={data.photos.length === 100 ? '최근 사진 100장' : `사진 ${data.photos.length}장`}>
             {data.photos.map((p) => <PhotoCard key={p.id} photo={p} />)}
+          </Section>
+          <Section title={data.bulletins.length === 100 ? '최근 공지 100개' : `공지 ${data.bulletins.length}개`}>
+            {data.bulletins.map((b) => (
+              <Card key={b.id}>
+                <Label>{josa(b.authorName, '이', '가')} 올린 공지</Label>
+                <Sub>{b.id}번 · {dateTime(b.postedAt)} · {dateName(b.showUntil)}까지</Sub>
+                <Text selectable style={{ color: colors.ink, fontSize: 15, lineHeight: 22 }}>{b.body}</Text>
+              </Card>
+            ))}
           </Section>
         </>
       )}

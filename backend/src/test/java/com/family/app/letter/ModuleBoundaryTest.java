@@ -40,9 +40,17 @@ class ModuleBoundaryTest {
     }
 
     @Test
+    void 공지도_공통만_알고_관리자_말고는_아무도_공지를_모른다() throws IOException {
+        assertThat(used("bulletin")).isSubsetOf("bulletin", "common", "member", "push");
+        for (String module : new String[] {"request", "allowance", "spending", "common", "member", "auth", "push", "letter", "photo", "memo", "helper"}) {
+            assertThat(used(module)).as(module).doesNotContain("bulletin");
+        }
+    }
+
+    @Test
     void 메모는_공통만_알고_아무도_메모를_모른다() throws IOException {
         assertThat(used("memo")).isSubsetOf("memo", "common", "member");
-        for (String module : new String[] {"request", "allowance", "spending", "common", "member", "auth", "push", "letter", "photo", "helper", "admin"}) {
+        for (String module : new String[] {"request", "allowance", "spending", "common", "member", "auth", "push", "letter", "photo", "bulletin", "helper", "admin"}) {
             assertThat(used(module)).as(module).doesNotContain("memo");
         }
     }
@@ -50,7 +58,7 @@ class ModuleBoundaryTest {
     @Test
     void 도우미는_공통만_알고_아무도_도우미를_모른다() throws IOException {
         assertThat(used("helper")).isSubsetOf("helper", "common", "member");
-        for (String module : new String[] {"request", "allowance", "spending", "common", "member", "auth", "push", "letter", "photo", "admin"}) {
+        for (String module : new String[] {"request", "allowance", "spending", "common", "member", "auth", "push", "letter", "photo", "bulletin", "memo", "admin"}) {
             assertThat(used(module)).as(module).doesNotContain("helper");
         }
     }

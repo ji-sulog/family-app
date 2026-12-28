@@ -14,6 +14,7 @@ export type FamilyDetail = {
   letters: Envelope[];
   /** 그림은 adminApi.photo로 연다. */
   photos: { id: number; uploaderName: string; caption: string; uploadedAt: string }[];
+  bulletins: { id: number; authorName: string; body: string; showUntil: string; postedAt: string }[];
 };
 
 /** 편지의 겉봉. 내용은 adminApi.letter로 연다. */

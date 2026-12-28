@@ -102,6 +102,24 @@ export type Photo = {
 
 export type PhotoPage = { photos: Photo[]; hasMore: boolean };
 
+/** 우리 가족 모두가 본다. checked와 waiting에 올린 사람은 없다. */
+export type Bulletin = {
+  id: number;
+  authorId: number;
+  authorName: string;
+  body: string;
+  /** 이날까지 홈에 보인다. 예: 2026-12-31 */
+  showUntil: string;
+  postedAt: string;
+  past: boolean;
+  checked: string[];
+  waiting: string[];
+  /** 내가 확인할 차례인지 */
+  myTurn: boolean;
+  /** 올린 사람과 살림지기만 내린다. */
+  canRemove: boolean;
+};
+
 /** 사용 설명서의 한 항목. body는 설명서에 적힌 그대로다. only는 그 역할만 할 수 있는 일이라는 뜻이다. */
 export type HelperItem = { title: string; only: Member['role'] | null; body: string };
 
@@ -255,4 +273,10 @@ export const api = {
   photoImage: async (id: number, size: 'FULL' | 'THUMB') => toImageUri(await send('GET', `/api/photos/${id}/image?size=${size}`)),
   uploadPhoto: (body: { idempotencyKey: string; caption: string; jpeg: string }) => call<Photo>('POST', '/api/photos', body),
   removePhoto: (id: number) => call<void>('DELETE', `/api/photos/${id}`),
+  /** 지금 붙어 있는 것. 내가 확인할 것이 먼저다. */
+  bulletinsNow: () => call<Bulletin[]>('GET', '/api/bulletins/now'),
+  bulletins: (before?: number) => call<{ bulletins: Bulletin[]; hasMore: boolean }>('GET', `/api/bulletins${before ? `?before=${before}` : ''}`),
+  postBulletin: (body: { idempotencyKey: string; body: string; showUntil: string }) => call<Bulletin>('POST', '/api/bulletins', body),
+  checkBulletin: (id: number) => call<void>('POST', `/api/bulletins/${id}/check`),
+  removeBulletin: (id: number) => call<void>('DELETE', `/api/bulletins/${id}`),
 };

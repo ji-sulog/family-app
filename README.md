@@ -63,7 +63,7 @@ flowchart TB
     COMMON -.->|웹 푸시| PUSH["브라우저의 푸시 서비스"]
 ```
 
-- 소통과 결정은 서로를 모른다. 편지와 사진은 결재 코드를 고치지 않고 더했다. [`ModuleBoundaryTest`](backend/src/test/java/com/family/app/letter/ModuleBoundaryTest.java)가 서로 가져다 쓰지 않는지 소스에서 검사한다.
+- 소통과 결정은 서로를 모른다. 편지, 사진, 메모, 공지는 결재 코드를 고치지 않고 더했다. [`ModuleBoundaryTest`](backend/src/test/java/com/family/app/letter/ModuleBoundaryTest.java)가 서로 가져다 쓰지 않는지 소스에서 검사한다.
 - 아무도 관리자 모듈을 가져다 쓰지 않는다. 그래서 통째로 뺄 수 있다. ([`ModuleTest`](backend/src/test/java/com/family/app/ModuleTest.java))
 
 | | |

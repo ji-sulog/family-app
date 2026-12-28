@@ -2,6 +2,7 @@ package com.family.app.admin;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.Comparator;
 import java.util.List;
@@ -45,7 +46,7 @@ class AdminService {
 
     /** @param loginIds 구성원 번호별 로그인 아이디. 없는 사람은 로그아웃하면 새 링크가 있어야 돌아온다. */
     record FamilyView(Long id, String name, List<MemberView> members, Map<Long, String> loginIds, List<RequestView> requests,
-            SpendingView spending, List<Envelope> letters, List<PhotoNote> photos) {
+            SpendingView spending, List<Envelope> letters, List<PhotoNote> photos, List<BulletinNote> bulletins) {
     }
 
     /** 편지의 겉봉. 내용은 openLetter로 한 통씩 열고, 열 때마다 기록이 남는다. */
@@ -65,6 +66,10 @@ class AdminService {
     record PhotoNote(Long id, String uploaderName, String caption, Instant uploadedAt) {
     }
 
+    /** 가족 모두가 보는 글이라 편지와 달리 목록에서 바로 읽는다. */
+    record BulletinNote(Long id, String authorName, String body, LocalDate showUntil, Instant postedAt) {
+    }
+
     record LetterBody(String body) {
     }
 
@@ -73,6 +78,7 @@ class AdminService {
     private final AdminLetterRepository letters;
     private final AdminPhotoRepository photos;
     private final PhotoStore photoStore;
+    private final AdminBulletinRepository bulletins;
     private final FamilyRepository families;
     private final MemberRepository members;
     private final MemberService memberService;
@@ -82,13 +88,15 @@ class AdminService {
     private final Clock clock;
 
     AdminService(AdminFamilyRepository search, AdminAuditRepository audits, AdminLetterRepository letters,
-            AdminPhotoRepository photos, PhotoStore photoStore, FamilyRepository families, MemberRepository members, MemberService memberService, InvitationService invitationService,
+            AdminPhotoRepository photos, PhotoStore photoStore, AdminBulletinRepository bulletins, FamilyRepository families, MemberRepository members,
+            MemberService memberService, InvitationService invitationService,
             RequestReader requestReader, SpendingService spendingService, Clock clock) {
         this.search = search;
         this.audits = audits;
         this.letters = letters;
         this.photos = photos;
         this.photoStore = photoStore;
+        this.bulletins = bulletins;
         this.families = families;
         this.members = members;
         this.memberService = memberService;
@@ -112,7 +120,7 @@ class AdminService {
                 logins.getOrDefault(f.getId(), List.of()))).toList();
     }
 
-    /** shortcut: 편지와 사진은 최근 100개까지만 보여준다. 더 오래된 것을 찾을 일이 생기면 페이지를 나눈다. */
+    /** shortcut: 편지, 사진, 공지는 최근 100개까지만 보여준다. 더 오래된 것을 찾을 일이 생기면 페이지를 나눈다. */
     @Transactional
     FamilyView open(Long familyId, YearMonth month) {
         Family family = families.findById(familyId)
@@ -123,7 +131,9 @@ class AdminService {
                 requestReader.everything(familyId), spendingService.everything(familyId, month),
                 letters.findByFamily(familyId, Limit.of(100)).stream().map(Envelope::of).toList(),
                 photos.findByFamilyIdOrderByIdDesc(familyId, Limit.of(100)).stream()
-                        .map(p -> new PhotoNote(p.getId(), p.getUploader().getName(), p.getCaption(), p.getUploadedAt())).toList());
+                        .map(p -> new PhotoNote(p.getId(), p.getUploader().getName(), p.getCaption(), p.getUploadedAt())).toList(),
+                bulletins.findByFamilyIdOrderByIdDesc(familyId, Limit.of(100)).stream()
+                        .map(b -> new BulletinNote(b.getId(), b.getAuthor().getName(), b.getBody(), b.getShowUntil(), b.getPostedAt())).toList());
     }
 
     @Transactional

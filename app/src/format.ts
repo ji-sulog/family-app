@@ -38,6 +38,9 @@ export function day(d: Date) {
   return d.getFullYear() === new Date().getFullYear() ? date : `${d.getFullYear()}년 ${date}`;
 }
 
+/** "2026-12-31"을 "12월 31일"로 */
+export const dateName = (date: string) => day(new Date(`${date}T00:00:00`));
+
 export function dateTime(iso: string) {
   const d = new Date(iso);
   return `${day(d)} ${d.getHours()}:${pad(d.getMinutes())}`;

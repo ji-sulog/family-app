@@ -1,6 +1,7 @@
 import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { api } from '../../../api';
+import { BulletinCard } from '../../../components/BulletinCard';
 import { FamilyRow } from '../../../components/FamilyRow';
 import { PhotoThumb } from '../../../components/PhotoImage';
 import { RequestCard } from '../../../components/RequestCard';
@@ -26,6 +27,7 @@ export default function Home() {
   const { data, family, mine, results, waiting } = requests;
   const { unread, reload: reloadUnread } = useUnreadLetters();
   const photos = useLoad(() => api.photos());
+  const bulletins = useLoad(api.bulletinsNow);
 
   const alone = me.isKeeper && family?.length === 1;
   const notJoined = me.isKeeper ? family?.filter((m) => !m.joined) ?? [] : [];
@@ -37,9 +39,17 @@ export default function Home() {
   const title = !data ? '우리 집 살림' : mine.length > 0 ? `도장 기다리는 일이\n${mine.length}건 있어요`
     : results.length > 0 ? `새로 나온 결과가\n${results.length}건 있어요` : waiting.length > 0 ? `도장을 기다리는\n내 요청이 ${waiting.length}건 있어요` : '오늘은 정할 일이 없어요';
 
+  // 붙어 있는 공지가 있으면 결정할 일 바로 아래에, 없으면 쓰는 버튼만 아래쪽에 둔다
+  const board = bulletins.data && (
+    <Section title="가족 공지" action={<TextLink label="공지 모두 보기" onPress={() => router.push('/bulletins')} />}>
+      {bulletins.data.slice(0, MAX_CARDS).map((b) => <BulletinCard key={b.id} bulletin={b} onChange={bulletins.reload} />)}
+      <Button kind="plain" icon="megaphone-outline" label="공지 쓰기" onPress={() => router.push('/new/bulletin')} />
+    </Section>
+  );
+
   return (
     <Screen title={title} sub={`${me.familyName} · ${me.name}`}
-      onRefresh={async () => { await Promise.all([requests.reload(), spending.reload(), reloadUnread(), photos.reload()]); }}
+      onRefresh={async () => { await Promise.all([requests.reload(), spending.reload(), reloadUnread(), photos.reload(), bulletins.reload()]); }}
       top={family && <FamilyRow members={family} turns={turns} />}
       header={(
         <View style={styles.actions}>
@@ -73,6 +83,8 @@ export default function Home() {
           {results.slice(0, MAX_CARDS).map((r) => <RequestCard key={r.id} request={r} />)}
         </Section>
       )}
+
+      {!!bulletins.data?.length && board}
 
       {!!unread?.count && (
         <Notice mood="hello" title={unread.senders.includes(me.name) ? '편지가 도착했어요' : `${josa(unread.senders.join(', '), '이', '가')} 편지를 보냈어요`} text={`안 읽은 편지가 ${unread.count}통 있어요.`}>
@@ -115,6 +127,8 @@ export default function Home() {
           {me.isKeeper ? '요청이 올라오면 여기에 보여줄게요. 같이 정하고 싶은 일은 가족에게 물어보세요.' : '필요한 게 생기면 언제든 편하게 올려보세요.'}
         </Empty>
       )}
+
+      {bulletins.data?.length === 0 && board}
 
       {photos.data && (
         <Section title="우리 집 사진" action={photos.data.photos.length > 0 && <TextLink label="사진 모두 보기" onPress={() => router.push('/photos')} />}>
