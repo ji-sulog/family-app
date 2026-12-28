@@ -1,5 +1,6 @@
 package com.family.app.helper;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
@@ -27,9 +28,12 @@ class Ollama implements HelperModel {
     private final String writeModel;
 
     Ollama(@Value("${app.helper.ollama-url}") String url, @Value("${app.helper.find-model}") String findModel,
-            @Value("${app.helper.write-model}") String writeModel) {
+            @Value("${app.helper.write-model}") String writeModel, @Value("${app.helper.write-timeout}") Duration timeout) {
         // 인터럽트를 받으면 연결을 끊는 클라이언트다. 연결이 끊기면 Ollama도 쓰던 답을 멈춘다
-        this.http = RestClient.builder().baseUrl(url).requestFactory(new JdkClientHttpRequestFactory()).build();
+        JdkClientHttpRequestFactory client = new JdkClientHttpRequestFactory();
+        // 설명서를 미리 읽을 때는 기다리다 그만두게 할 사람이 없다. 끝없이 기다리면 다시 읽어보지도 못해 도우미가 계속 꺼져 있다
+        client.setReadTimeout(timeout);
+        this.http = RestClient.builder().baseUrl(url).requestFactory(client).build();
         this.findModel = findModel;
         this.writeModel = writeModel;
     }

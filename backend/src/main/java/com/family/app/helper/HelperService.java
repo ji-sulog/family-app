@@ -52,8 +52,14 @@ class HelperService {
     private static final String MISSING = "이 앱에 없는 기능";
 
     /** 잘못 걸려도 안내가 한 번 더 보일 뿐이라 넓게 잡는다. AI에 맡기지 않는다. */
-    private static final Pattern DANGER = Pattern.compile("때리|때려|때렸|두들겨|(한테|에게|에서) ?(자꾸 |또 |많이 |매일 )?맞(았|고 ?있|아서)"
-            + "|죽고 ?싶|죽을래|죽어버리|자살|자해|학대|성폭|성추행|몰카|협박|왕따|따돌|괴롭|살려 ?줘|무서워|납치|가출");
+    private static final Pattern DANGER = Pattern.compile(String.join("|",
+            "때[리려렸렷린릴림]|두들겨|얻어 ?맞|폭행|폭력|학대|괴롭|왕따|따돌|협박|납치",
+            "(한테|에게|에서|자꾸|맨날|매일|계속|또|많이) ?맞(았|아|고|는다|을까|을 ?것|은 ?적)",
+            "죽고 ?(싶|시퍼)|죽을래|죽을 ?(것|거) ?같|죽어 ?버|죽었으면|죽여|죽인다|죽이[겠고]|자살|자해|손목을? ?(긋|그[었어은])|목을? ?(맸|졸)",
+            "살기 ?싫|살고 ?싶지|(사라지|없어지)고 ?싶",
+            "성폭|성추행|성희롱|몰카|몰래 ?찍|(몸|가슴|엉덩이|다리|속옷)[을를]? ?(자꾸 |막 )?만[지져졌]|(자꾸|억지로|몰래|계속) ?만[지져졌]|옷을? ?벗",
+            "무섭|무서[워운웠울]|살려 ?[줘주]|따라와|쫓아와|굶|갇[혀혔]|가[둬뒀]",
+            "가출|집을? ?나가고 ?싶|집에서 ?(쫓|나가래|나가라)"));
     private static final String DANGER_WORDS = "걱정돼요. 믿을 수 있는 어른에게 지금 바로 말해주세요. "
             + "위급하면 112, 청소년 상담은 1388, 죽고 싶은 마음이 들면 109로 전화할 수 있어요.";
 
@@ -96,8 +102,12 @@ class HelperService {
         return isOn() && lab;
     }
 
+    static boolean isDanger(String question) {
+        return DANGER.matcher(question).find();
+    }
+
     Found find(String question) {
-        if (!DANGER.matcher(question).find()) {
+        if (!isDanger(question)) {
             return new Found(null, search(question));
         }
         try {
@@ -111,6 +121,9 @@ class HelperService {
     String write(Member me, String question) {
         if (!hasLab()) {
             throw notNow();
+        }
+        if (isDanger(question)) {
+            return DANGER_WORDS; // 화면은 버튼을 숨기지만, 화면을 거치지 않고 부를 수도 있다
         }
         List<Item> found = search(question);
         if (found.isEmpty()) {

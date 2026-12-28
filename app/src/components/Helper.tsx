@@ -157,7 +157,13 @@ function Answer({ found: { danger, items: [item, ...others] }, written, last, on
   return (
     <>
       {danger && <Bubble strong>{danger}</Bubble>}
-      {!item && !danger && <Bubble>설명서에서 맞는 내용을 찾지 못했어요. "요청 취소"처럼 하고 싶은 일을 짧게 적어보세요.</Bubble>}
+      {!item && !danger && (
+        <>
+          <Bubble>설명서에서 맞는 내용을 찾지 못했어요. "요청 취소"처럼 하고 싶은 일을 짧게 적어보세요.</Bubble>
+          {/* 위험하다는 말을 낱말로 찾아서 놓칠 수 있다. 놓친 말은 대개 여기로 온다 */}
+          <Sub>힘들거나 무서운 일이 있으면 청소년 상담 1388, 위급하면 112, 죽고 싶은 마음이 들면 109로 전화하세요.</Sub>
+        </>
+      )}
       {item && (
         <View style={[styles.bubble, styles.wide]}>
           <Text accessibilityRole="header" style={styles.itemTitle}>{item.title}</Text>

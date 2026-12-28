@@ -136,6 +136,13 @@ class HelperTest extends IntegrationTest {
     }
 
     @Test
+    void 위험하다는_말은_화면을_거치지_않고_보내도_AI에_넘기지_않는다() {
+        assertThat(write(MINJUN, "아빠한테 맞아요")).hasStatusOk().bodyJson().extractingPath("$.answer").asString().contains("112", "1388", "109");
+        assertThat(model.calls).isEmpty();
+        assertThat(count("helper_usage")).isZero();
+    }
+
+    @Test
     void 실험실은_찾은_항목과_없는_기능만_주고_답을_받는다() {
         assertThat(write(MINJUN, ASK)).hasStatusOk().bodyJson().extractingPath("$.answer").isEqualTo("홈에서 '용돈 요청'을 눌러요.");
         write(MOM, ASK);

@@ -6,7 +6,7 @@ app:
     ollama-url: ""             # 모델을 돌리는 Ollama의 주소. 비어 있으면 도우미가 꺼지고 도장이도 보이지 않는다
     find-model: bge-m3         # 설명서에서 가까운 항목을 찾는 모델
     write-model: ""            # 실험실에서 답을 쓰는 모델. 비어 있으면 실험실이 보이지 않는다
-    write-timeout: 60s         # 실험실의 답을 기다리는 시간
+    write-timeout: 60s         # 실험실의 답을 기다리는 시간. 설명서를 미리 읽을 때도 한 번에 이만큼만 기다린다
     daily-per-member: 30       # 실험실만 센다. 항목 찾기는 0.1초라 세지 않는다
     daily-total: 300           # 서비스 전체가 하루에 실험실을 쓰는 횟수
 spring:

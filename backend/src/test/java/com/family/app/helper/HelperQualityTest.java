@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -16,7 +17,7 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 @EnabledIfEnvironmentVariable(named = "HELPER_OLLAMA_URL", matches = "http.+")
 class HelperQualityTest {
 
-    private final ManualSearch search = new ManualSearch(new Ollama(System.getenv("HELPER_OLLAMA_URL"), "bge-m3", ""));
+    private final ManualSearch search = new ManualSearch(new Ollama(System.getenv("HELPER_OLLAMA_URL"), "bge-m3", "", Duration.ofMinutes(1)));
 
     @Test
     void 질문에_맞는_항목을_찾는다() throws Exception {

@@ -76,6 +76,7 @@ test('찾지 못하거나 실험실이 꺼져 있으면 실험실 버튼이 없�
   let items: HelperItem[] = [];
   await ask('오늘 날씨', { [SEARCH]: () => ({ danger: null, items }) }, false);
   expect(await screen.findByText(/맞는 내용을 찾지 못했어요/)).toBeOnTheScreen();
+  expect(screen.getByText(/1388.*112.*109/)).toBeOnTheScreen(); // 위험하다는 말을 놓쳤을 때도 번호는 보인다
   items = [용돈];
   await fireEvent.changeText(screen.getByLabelText('궁금한 것'), '용돈 줘');
   await press('물어보기');
