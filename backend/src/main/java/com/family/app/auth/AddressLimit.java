@@ -44,7 +44,7 @@ class AddressLimit implements HandlerInterceptor, WebMvcConfigurer {
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(this).addPathPatterns("/api/auth/login", "/api/auth/families", "/api/auth/join",
-                "/api/auth/invitation", "/api/admin/login");
+                "/api/auth/invitation", "/api/admin/login", "/api/demo/families");
     }
 
     @Override

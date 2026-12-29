@@ -1,0 +1,11 @@
+# 누구나 가입하지 않고 예시 가족으로 둘러보는 서버. 진짜 가족이 쓰는 서버와 섞지 않는다.
+#   docker compose -f compose.prod.yaml -f compose.demo.yaml up -d --build --wait
+name: family-app-demo          # 볼륨도 따로 생겨서 실제 서버의 DB에 붙지 않는다
+services:
+  web:
+    build:
+      args:
+        EXPO_PUBLIC_DEMO: "1"
+  backend:
+    environment:
+      SPRING_PROFILES_ACTIVE: demo

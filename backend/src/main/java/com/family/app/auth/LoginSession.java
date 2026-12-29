@@ -24,7 +24,7 @@ public class LoginSession {
         this.pinLock = pinLock;
     }
 
-    void start(LoginMember login, HttpServletRequest request, HttpServletResponse response) {
+    public void start(LoginMember login, HttpServletRequest request, HttpServletResponse response) {
         begin(login, request, response);
         pinLock.open(request.getSession());
     }

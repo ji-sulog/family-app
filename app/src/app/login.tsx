@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { api } from '../api';
 import { PinField, validPin } from '../components/PinField';
 import { Button, ErrorText, Field, Notice, Screen, Section, Sub } from '../components/ui';
+import { demo } from '../demo';
 import { useSubmit } from '../hooks';
 import { useSession } from '../session';
 
@@ -30,6 +31,7 @@ export default function Login() {
         <Notice mood="oops" title="로그아웃됐어요"
           text="비밀번호를 바꾸거나, 새 초대 링크를 만들거나, 번호를 다섯 번 틀리면 쓰던 기기에서 로그아웃돼요. 쓰던 글이 있었다면 보내지지 않았어요." />
       )}
+      {demo && <demo.DemoStart />}
       <View style={{ gap: 16 }}>
         <Field label="아이디" value={loginId} onChangeText={setLoginId} autoCapitalize="none" autoCorrect={false}
           autoComplete="username" textContentType="username" maxLength={20} />

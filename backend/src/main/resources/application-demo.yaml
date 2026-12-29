@@ -1,0 +1,4 @@
+# 누구나 예시 가족으로 둘러보는 서버. 진짜 가족이 쓰는 서버에서는 켜지 않는다.
+spring:
+  flyway:
+    locations: classpath:db/migration,classpath:db/demo

@@ -21,4 +21,19 @@ class ModuleTest {
             assertThat(others).isNotEmpty().allSatisfy(p -> assertThat(Files.readString(p)).doesNotContain("com.family.app.admin"));
         }
     }
+
+    /** 비밀번호 없이 들어가는 길이라, 다른 코드가 기대지 않게 하고 demo 프로필에서만 켠다. */
+    @Test
+    void 데모는_아무도_가져다_쓰지_않고_demo_프로필에만_있다() throws IOException {
+        try (var files = Files.walk(ROOT)) {
+            for (Path p : files.filter(f -> f.toString().endsWith(".java")).toList()) {
+                String source = Files.readString(p);
+                if (p.startsWith(ROOT.resolve("demo"))) {
+                    assertThat(source).as(p.toString()).contains("@Profile(\"demo\")");
+                } else {
+                    assertThat(source).as(p.toString()).doesNotContain("com.family.app.demo");
+                }
+            }
+        }
+    }
 }

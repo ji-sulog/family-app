@@ -8,6 +8,7 @@ import { Dojangi } from '../components/Dojangi';
 import { Lock } from '../components/Lock';
 import { ToastProvider, useToast } from '../components/Toast';
 import { Button, ErrorText, LoadState } from '../components/ui';
+import { demo } from '../demo';
 import { fonts } from '../fonts';
 import { SessionProvider, useSession } from '../session';
 import { colors, PHONE } from '../theme';
@@ -30,6 +31,7 @@ export default function RootLayout() {
           <SessionProvider>
             <ToastProvider>
               {DevSwitcher && <DevSwitcher />}
+              {demo && <demo.DemoSwitcher />}
               <Screens />
             </ToastProvider>
           </SessionProvider>

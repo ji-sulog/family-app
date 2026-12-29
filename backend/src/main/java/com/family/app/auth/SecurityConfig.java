@@ -35,7 +35,7 @@ class SecurityConfig {
                 .requestCache(AbstractHttpConfigurer::disable)
                 .securityContext(c -> c.securityContextRepository(contexts))
                 .authorizeHttpRequests(a -> a
-                        .requestMatchers("/api/auth/**", "/api/local/**", "/error").permitAll()
+                        .requestMatchers("/api/auth/**", "/api/local/**", "/api/demo/families", "/error").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                 .build();
