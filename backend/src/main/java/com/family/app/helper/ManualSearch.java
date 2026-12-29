@@ -30,7 +30,8 @@ class ManualSearch {
 
     private static final Logger log = LoggerFactory.getLogger(ManualSearch.class);
     private static final Pattern HEADING = Pattern.compile("(?m)^#{2,3} (?:\\d+\\. )?(.+?)(?: \\[(살림지기|구성원)])?$");
-    private static final int AT_ONCE = 32;
+    /** 한꺼번에 많이 보내면 CPU가 두 개뿐인 서버에서는 한 번의 제한 시간(write-timeout)에 가까워진다. */
+    private static final int AT_ONCE = 8;
 
     /** 견줄 글 하나. 제목이나 "이렇게도 물어요"이면 name이 참이고, 본문이면 거짓이다. */
     private record Entry(Item item, boolean name, float[] vector) {

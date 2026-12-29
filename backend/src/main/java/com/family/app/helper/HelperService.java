@@ -16,6 +16,7 @@ import java.util.regex.Pattern;
 
 import com.family.app.common.DomainException;
 import com.family.app.common.DomainException.Kind;
+import com.family.app.helper.HelperCalls.What;
 import com.family.app.helper.ManualSearch.Item;
 import com.family.app.member.Member;
 import com.family.app.member.Role;
@@ -32,7 +33,7 @@ import jakarta.annotation.PreDestroy;
 /**
  * 설명서 항목을 찾아 그대로 보여주는 것이 기본이고, 찾은 항목으로 AI가 답을 쓰는 것은 실험실이다.
  * 트랜잭션을 걸지 않는다. 모델을 기다리는 동안 DB 연결을 잡고 있으면 질문 몇 개로 결재까지 멈춘다.
- * 질문과 답은 DB에도 로그에도 남기지 않는다.
+ * 질문과 답은 DB에도 로그에도 남기지 않는다. 걸린 시간과 결과만 적는다(HelperCalls).
  */
 @Service
 class HelperService {
@@ -66,6 +67,7 @@ class HelperService {
     private final HelperModel model;
     private final ManualSearch search;
     private final HelperUsage usage;
+    private final HelperCalls calls;
     private final boolean lab;
     private final Duration writeTimeout;
     private final String rules = ManualSearch.read("helper-rules.md");
@@ -73,11 +75,12 @@ class HelperService {
     private final Semaphore writing = new Semaphore(WRITE_SEATS);
     private final ExecutorService workers = Executors.newVirtualThreadPerTaskExecutor();
 
-    HelperService(Optional<HelperModel> model, HelperUsage usage, @Value("${app.helper.write-model}") String writeModel,
-            @Value("${app.helper.write-timeout}") Duration writeTimeout) {
+    HelperService(Optional<HelperModel> model, HelperUsage usage, HelperCalls calls,
+            @Value("${app.helper.write-model}") String writeModel, @Value("${app.helper.write-timeout}") Duration writeTimeout) {
         this.model = model.orElse(null);
         this.search = model.map(ManualSearch::new).orElse(null);
         this.usage = usage;
+        this.calls = calls;
         this.lab = !writeModel.isBlank();
         this.writeTimeout = writeTimeout;
     }
@@ -107,13 +110,17 @@ class HelperService {
     }
 
     Found find(String question) {
-        if (!isDanger(question)) {
-            return new Found(null, search(question));
-        }
+        String danger = isDanger(question) ? DANGER_WORDS : null;
         try {
-            return new Found(DANGER_WORDS, search(question));
+            if (!isOn()) {
+                throw notNow();
+            }
+            return new Found(danger, calls.measure(What.FIND, () -> search(question)));
         } catch (DomainException e) {
-            return new Found(DANGER_WORDS, List.of()); // 모델이 멈춰도 이 말은 보여준다
+            if (danger == null && e.kind() != Kind.NOT_FOUND) {
+                throw e;
+            }
+            return new Found(danger, List.of()); // 모델이 멈춰도 위험 안내는 보여준다
         }
     }
 
@@ -125,10 +132,11 @@ class HelperService {
         if (isDanger(question)) {
             return DANGER_WORDS; // 화면은 버튼을 숨기지만, 화면을 거치지 않고 부를 수도 있다
         }
+        return calls.measure(What.WRITE, () -> answer(me, question));
+    }
+
+    private String answer(Member me, String question) {
         List<Item> found = search(question);
-        if (found.isEmpty()) {
-            throw new DomainException(Kind.NOT_FOUND, "설명서에서 맞는 내용을 찾지 못했어요. 다른 말로 물어봐 주세요.");
-        }
         Role role = me.isKeeper() ? Role.KEEPER : Role.MEMBER;
         String answer = seated(writing, writeTimeout, () -> {
             usage.take(me);
@@ -142,10 +150,11 @@ class HelperService {
     }
 
     private List<Item> search(String question) {
-        if (!isOn()) {
-            throw notNow();
+        List<Item> found = seated(finding, FIND_TIMEOUT, () -> search.find(question));
+        if (found.isEmpty()) {
+            throw new DomainException(Kind.NOT_FOUND, "설명서에서 맞는 내용을 찾지 못했어요. 다른 말로 물어봐 주세요.");
         }
-        return seated(finding, FIND_TIMEOUT, () -> search.find(question));
+        return found;
     }
 
     /** 가장 가까운 항목을 질문 바로 앞에 둔다. 작은 모델은 끝에 읽은 것을 더 잘 따른다. */

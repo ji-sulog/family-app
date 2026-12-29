@@ -15,5 +15,6 @@ class HelperOffTest extends IntegrationTest {
             assertThat(post(MINJUN, path, "{\"question\":\"용돈은 어떻게 부탁해?\"}")).hasStatus(503);
         }
         assertThat(count("helper_usage")).isZero();
+        assertThat(count("helper_call")).as("꺼둔 것은 실패로 세지 않는다").isZero();
     }
 }

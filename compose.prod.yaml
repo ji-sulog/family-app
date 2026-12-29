@@ -29,6 +29,9 @@ services:
       APP_ADMIN_PASSWORD_HASH: ${APP_ADMIN_PASSWORD_HASH:-}
       # 푸시 서비스가 문제가 있을 때 연락할 곳. https나 mailto 주소여야 한다
       APP_PUSH_CONTACT: https://${SITE_ADDRESS}
+      # 모델을 다 받기 전에는 도장이가 보이지 않고, 다 받으면 저절로 켜진다
+      APP_HELPER_OLLAMAURL: http://ollama:11434
+      APP_HELPER_WRITEMODEL: ${HELPER_WRITE_MODEL:-}
       TZ: Asia/Seoul
     depends_on:
       db:
@@ -48,6 +51,28 @@ services:
       interval: 5s
       retries: 20
 
+  ollama:                      # 도우미의 모델. 로그인이 없으므로 바깥에 포트를 열지 않는다
+    image: ollama/ollama:0.40.26
+    restart: unless-stopped
+    init: true
+    environment:
+      OLLAMA_NO_CLOUD: "true"
+      OLLAMA_MAX_LOADED_MODELS: 2 # 실험실의 모델이 올라와도 찾는 모델을 내리지 않는다
+      WRITE_MODEL: ${HELPER_WRITE_MODEL:-}
+    volumes:
+      - ollama:/root/.ollama
+    entrypoint: ["sh", "-c"]
+    # 없는 모델만 받는다. 켤 때마다 받으면 같은 이름의 모델이 말없이 바뀔 수 있다
+    command:
+      - |
+        ollama serve &
+        until ollama list > /dev/null 2>&1; do kill -0 $$! || exit 1; sleep 1; done
+        for model in bge-m3 $$WRITE_MODEL; do
+          ollama show $$model > /dev/null 2>&1 || ollama pull $$model
+        done
+        wait
+
 volumes:
   db:
+  ollama:
   caddy:

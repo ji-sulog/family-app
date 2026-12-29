@@ -16,6 +16,15 @@
 | 답을 못 받아 다시 보내거나 두 번 눌러 같은 요청이 겹치면? | 요청마다 붙는 고유 번호(멱등성 키)의 유니크 제약으로 막고, 늦은 쪽에도 먼저 저장된 요청을 돌려준다 | [`RequestService`](backend/src/main/java/com/family/app/request/RequestService.java) | [`AllowanceConcurrencyTest`](backend/src/test/java/com/family/app/request/AllowanceConcurrencyTest.java) |
 | 끝난 결정을 다시 바꾸려 하면? | 상태 전이 규칙을 enum과 엔티티 안에 두어, 대기에서만 바뀐다 | [`RequestStatus`](backend/src/main/java/com/family/app/request/RequestStatus.java), [`FamilyRequest`](backend/src/main/java/com/family/app/request/FamilyRequest.java) | [`FamilyRequestTest`](backend/src/test/java/com/family/app/request/FamilyRequestTest.java), [`WithdrawTest`](backend/src/test/java/com/family/app/request/WithdrawTest.java) |
 | 볼 수 없는 살림이 새어 나가면? | 화면이 아니라 서버가 가린다. 공동 지출만 보는 사람에게는 빼서 알아낼 수 없게 전체 합계도 주지 않는다 | [`SpendingService`](backend/src/main/java/com/family/app/spending/SpendingService.java) | [`VisibilityTest`](backend/src/test/java/com/family/app/spending/VisibilityTest.java) |
+| 도우미 챗봇의 AI가 안 되는 일을 된다고 답하면? | 뜻이 가까운 항목을 임베딩으로 찾아 사용 설명서의 원문을 보여주고, AI가 쓴 답(RAG)은 [실험실]로 나눴다. 모델은 우리 서버에서 돌고 질문은 남기지 않는다 | [`ManualSearch`](backend/src/main/java/com/family/app/helper/ManualSearch.java), [`HelperService`](backend/src/main/java/com/family/app/helper/HelperService.java) | [`HelperQualityTest`](backend/src/test/java/com/family/app/helper/HelperQualityTest.java), [`HelperTest`](backend/src/test/java/com/family/app/helper/HelperTest.java) |
+
+도우미는 만들면서 계속 쟀다. 방식과 다른 모델의 값은 [notes.md](docs/notes.md)의 21단계에 있다.
+
+| 무엇을 | 잰 값 |
+| --- | --- |
+| 맞는 항목이 보여주는 세 개 안에 있음 | 방식을 정할 때 쓴 새 질문 30개 중 29개, 다 만든 뒤에 처음 물은 어려운 질문 15개 중 11개 |
+| 앱과 상관없는 말에 "찾지 못했어요"라고 함 | 26개 중 23개 |
+| [실험실]의 AI가 맞게 답함 (`gemma4:e2b-it-qat`) | 37개 중 약 30개. 하나씩 읽고 채점한 어림값이다 |
 
 공개 범위는 이렇게 다르다. 같은 가족의 같은 달이다.
 
@@ -70,6 +79,7 @@ flowchart TB
 | --- | --- |
 | 백엔드 | Java 21, Spring Boot, Spring Security, JPA, Flyway, PostgreSQL |
 | 앱 | React Native(Expo, Expo Router), TypeScript |
+| 도우미 | Ollama(`bge-m3`, `gemma4`), RAG |
 | 테스트 | JUnit, Testcontainers / Jest, React Native Testing Library |
 
 ## 더 읽을 것
@@ -175,7 +185,14 @@ docker compose -f compose.prod.yaml up -d --build --wait
 - 비밀번호 없이 들어가는 개발용 기능은 `local` 프로필과 개발용 화면에만 있어서 배포판에는 없다.
 - 서버에 IPv6 주소(AAAA)를 연결했다면 Docker에서도 IPv6를 켠다. 켜지 않으면 IPv6로 온 사람이 모두 한 주소로 보여, 로그인 시도 제한을 함께 쓰게 된다. (확인해보지는 않았다)
 - DB 비밀번호는 처음 켤 때 정해진다. 나중에 `.env`만 바꾸면 백엔드가 DB에 들어가지 못한다.
+- 도우미의 모델도 이 서버에서 돈다. 처음 켤 때 Ollama 이미지(3.5GB)와 찾는 모델(1.2GB)을 받고, 다 받으면 도장이가 저절로 나타난다. 메모리는 모두 합쳐 4GB, [실험실]까지 켜면 8GB를 어림한다. [실험실]은 `.env`에 `HELPER_WRITE_MODEL`을 적어야 켜진다.
 - 새 버전은 `git pull` 뒤에 같은 명령을 다시 실행한다. 테이블 변경은 켜질 때 저절로 된다.
+
+도우미가 잘 답하는지는 날마다 모아 본다. 응답 시간, 실패율, 맞는 항목을 찾지 못한 비율이고, 누가 무엇을 물었는지는 적지 않는다.
+
+```sh
+docker compose -f compose.prod.yaml exec -T db psql -U family -c "SELECT * FROM helper_report ORDER BY day DESC, kind LIMIT 14"
+```
 
 백업은 하루에 한 번 돌리고, 파일은 다른 곳에 둔다. 편지와 사진까지 모두 들어 있으므로 아무나 열 수 없는 곳이어야 한다.
 

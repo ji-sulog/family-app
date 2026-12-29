@@ -226,6 +226,29 @@ class HelperTest extends IntegrationTest {
     }
 
     @Test
+    void 걸린_시간과_결과만_적고_질문은_적지_않는다() {
+        search(MINJUN, ASK);
+        search(MINJUN, "xyzw");
+        write(MINJUN, ASK);
+        model.reply = () -> { throw new IllegalStateException(ASK); };
+        write(MINJUN, ASK);
+        jdbc.update("UPDATE helper_usage SET count = 3 WHERE member_id = ?", MINJUN);
+        assertThat(write(MINJUN, ASK)).hasStatus(429);
+        model.broken = true;
+        search(MINJUN, ASK);
+        search(MINJUN, "xyzw");
+
+        assertThat(jdbc.queryForList("SELECT kind || ' ' || result FROM helper_call", String.class)).as("하루 횟수로 막은 것은 적지 않는다")
+                .containsExactlyInAnyOrder("FIND OK", "FIND NONE", "WRITE OK", "WRITE FAILED", "FIND FAILED", "FIND FAILED");
+        assertThat(jdbc.queryForList("SELECT column_name FROM information_schema.columns WHERE table_name = 'helper_call'", String.class))
+                .containsExactlyInAnyOrder("at", "kind", "result", "millis");
+
+        jdbc.update("UPDATE helper_call SET millis = CASE result WHEN 'FAILED' THEN 9000 WHEN 'NONE' THEN 300 ELSE 100 END");
+        assertThat(jdbc.queryForObject("SELECT concat_ws(' ', calls, failed_percent, none_percent, median_ms, p95_ms) FROM helper_report WHERE kind = 'FIND'",
+                String.class)).as("실패한 것의 시간은 섞지 않는다").isEqualTo("4 50.0 50.0 200 290");
+    }
+
+    @Test
     void 실험실의_자리가_다_차도_항목_찾기와_결재는_그대로_된다() throws Exception {
         CountDownLatch asked = new CountDownLatch(HelperService.WRITE_SEATS);
         CountDownLatch go = new CountDownLatch(1);
