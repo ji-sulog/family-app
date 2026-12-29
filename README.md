@@ -50,7 +50,7 @@ flowchart TB
         direction TB
         ADMIN["관리자<br/>admin"]
         CORE["결정과 살림<br/>request, allowance, spending"]
-        TALK["소통<br/>letter, photo"]
+        TALK["소통<br/>letter, photo, memo, bulletin"]
         HELP["도우미<br/>helper"]
         COMMON["공통<br/>member, auth, push, common"]
         ADMIN --> CORE & TALK & COMMON
