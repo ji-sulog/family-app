@@ -23,6 +23,8 @@ export type Envelope = {
   senderName: string;
   replyToId: number | null;
   sentAt: string;
+  /** 바로 보낸 편지는 sentAt과 같다. */
+  arrivesAt: string;
   recipients: { memberId: number; name: string; readAt: string | null }[];
 };
 

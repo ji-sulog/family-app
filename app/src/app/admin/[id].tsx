@@ -186,11 +186,13 @@ const Line = ({ text, note }: { text: string; note?: string }) => <Sub>{text}{no
 function LetterCard({ letter: l }: { letter: Envelope }) {
   const [body, setBody] = useState<string>();
   const { busy, error, submit } = useSubmit();
+  const waiting = new Date(l.arrivesAt) > new Date();
   return (
     <Card>
       <Label>{l.senderName} → {l.recipients.map((r) => r.name).join(', ')}</Label>
       <Sub>{l.id}번 · {dateTime(l.sentAt)}{l.replyToId !== null && ` · ${l.replyToId}번의 답장`}</Sub>
-      <Sub>{l.recipients.map((r) => `${r.name}: ${r.readAt ? `${dateTime(r.readAt)}에 읽음` : '아직 안 읽음'}`).join('\n')}</Sub>
+      {l.arrivesAt !== l.sentAt && <Sub>{dateTime(l.arrivesAt)} {waiting ? '도착 예정' : '도착'}</Sub>}
+      {!waiting && <Sub>{l.recipients.map((r) => `${r.name}: ${r.readAt ? `${dateTime(r.readAt)}에 읽음` : '아직 안 읽음'}`).join('\n')}</Sub>}
       {body === undefined
         ? <Button kind="plain" grow={false} label="내용 보기" busy={busy} onPress={() => submit(async () => setBody((await adminApi.letter(l.id)).body))} />
         : <Text selectable style={{ color: colors.ink, fontSize: 15, lineHeight: 24 }}>{body}</Text>}

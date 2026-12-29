@@ -278,6 +278,17 @@ class AdminTest extends IntegrationTest {
         return jdbc.queryForObject("SELECT max(id) FROM photo", Long.class);
     }
 
+    @Test
+    void 예약한_편지는_도착할_때를_함께_보여준다() {
+        Cookie admin = admin();
+        java.time.LocalDate tomorrow = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Seoul")).plusDays(1);
+        assertThat(post(MOM, "/api/letters", "{\"idempotencyKey\":\"%s\",\"body\":\"생일 축하해\",\"recipientIds\":[%d],\"arriveOn\":\"%s\"}"
+                .formatted(UUID.randomUUID(), MINJUN, tomorrow))).hasStatusOk();
+
+        assertThat(as(admin, HttpMethod.GET, "/api/admin/families/1?month=" + MONTH)).bodyJson().extractingPath("$.letters[0].arrivesAt")
+                .isEqualTo(tomorrow.atTime(8, 0).atZone(java.time.ZoneId.of("Asia/Seoul")).toInstant().toString());
+    }
+
     /** 편지 번호와 구성원 번호는 겹칠 수 있다. */
     @Test
     void 편지를_연_기록에_번호가_같은_사람의_이름이_붙지_않는다() {

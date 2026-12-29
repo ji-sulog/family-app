@@ -50,13 +50,13 @@ class AdminService {
     }
 
     /** 편지의 겉봉. 내용은 openLetter로 한 통씩 열고, 열 때마다 기록이 남는다. */
-    record Envelope(Long id, String senderName, Long replyToId, Instant sentAt, List<Recipient> recipients) {
+    record Envelope(Long id, String senderName, Long replyToId, Instant sentAt, Instant arrivesAt, List<Recipient> recipients) {
 
         record Recipient(Long memberId, String name, Instant readAt) {
         }
 
         static Envelope of(Letter l) {
-            return new Envelope(l.getId(), l.getSender().getName(), l.getReplyToId(), l.getSentAt(), l.getRecipients().stream()
+            return new Envelope(l.getId(), l.getSender().getName(), l.getReplyToId(), l.getSentAt(), l.getArrivesAt(), l.getRecipients().stream()
                     .map(r -> new Recipient(r.getMember().getId(), r.getMember().getName(), r.getReadAt()))
                     .sorted(Comparator.comparing(Recipient::memberId)).toList());
         }
