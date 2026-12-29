@@ -1,6 +1,6 @@
 import { randomUUID } from 'expo-crypto';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { api, type Memo } from '../../../api';
+import { api, ApiError, type Memo } from '../../../api';
 import { PAPER_FULL, PAPER_MAX, PaperInput } from '../../../components/Paper';
 import { useToast } from '../../../components/Toast';
 import { Button, LoadState, Screen } from '../../../components/ui';
@@ -35,7 +35,11 @@ function Form({ memo }: { memo?: Memo }) {
     return written.body === body ? written : api.editMemo(written.id, { body, version: written.version });
   };
   const save = () => submit(async () => {
-    const saved = memo ? await api.editMemo(memo.id, { body, version: draft.version }) : await write();
+    const saved = memo ? await api.editMemo(memo.id, { body, version: draft.version }).catch((e) => {
+      // 다시 열라고 안내하므로 옛 초안은 버린다. 남기면 다시 열어도 옛 글로 또 막힌다. 화면의 글은 복사할 수 있게 그대로 있다
+      if (e instanceof ApiError && e.status === 409) discard();
+      throw e;
+    }) : await write();
     discard();
     toast('메모를 저장했어요');
     moveIfHere(() => router.dismissTo(`/memo/${saved.id}`));

@@ -14,9 +14,16 @@ export function BulletinCard({ bulletin: b, onChange }: { bulletin: Bulletin; on
   const [doing, setDoing] = useState<'check' | 'remove'>('check');
   const { busy, error, submit } = useSubmit(doing);
   const removing = doing === 'remove';
+  // 지난 공지는 더 확인할 수 없으니 "아직"을 세지 않는다
+  const who = b.checked.length > 0 && b.waiting.length === 0 ? '모두 확인했어요'
+    : [b.checked.length > 0 && `확인: ${b.checked.join(', ')}`, !b.past && b.waiting.length > 0 && `아직: ${b.waiting.join(', ')}`].filter(Boolean).join(' · ');
 
   const check = () => submit(async () => {
-    await api.checkBulletin(b.id);
+    // 보는 사이에 내려갔으면 목록에서도 없앤다. 그대로 두면 계속 누르게 된다
+    await api.checkBulletin(b.id).catch((e) => {
+      if (!(e instanceof ApiError && e.status === 404)) throw e;
+      toast('이미 내려간 공지예요');
+    });
     await onChange();
   });
   const remove = () => submit(async () => {
@@ -30,11 +37,7 @@ export function BulletinCard({ bulletin: b, onChange }: { bulletin: Bulletin; on
     <Card>
       <Text selectable style={styles.body}>{b.body}</Text>
       <Sub>{b.authorName} · {ago(b.postedAt)} · {b.past ? '지난 공지' : `${dateName(b.showUntil)}까지`}</Sub>
-      {(b.checked.length > 0 || b.waiting.length > 0) && (
-        <Sub>
-          {b.waiting.length === 0 ? '모두 확인했어요' : [b.checked.length > 0 && `확인: ${b.checked.join(', ')}`, `아직: ${b.waiting.join(', ')}`].filter(Boolean).join(' · ')}
-        </Sub>
-      )}
+      {!!who && <Sub>{who}</Sub>}
       {removing && <Sub>내리면 가족 모두에게서 사라지고 되돌릴 수 없어요.</Sub>}
       <ErrorText>{error}</ErrorText>
       {removing ? (

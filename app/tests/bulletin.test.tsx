@@ -32,6 +32,18 @@ test('홈에서 확인하면 버튼이 사라지고 이름이 옮겨간다', asy
   expect(server.received('POST /api/bulletins/5/check')).toHaveLength(1);
 });
 
+test('보는 사이에 내려간 공지를 확인하면 알려주고 목록에서 없앤다', async () => {
+  let now = [bulletin()];
+  new Server(민준, [], {
+    'GET /api/bulletins/now': () => now,
+    'POST /api/bulletins/5/check': () => { now = []; throw new Refusal(404, '공지를 찾을 수 없어요.'); },
+  });
+  await open('/');
+  await press('확인했어요');
+  expect(await screen.findByText('이미 내려간 공지예요')).toBeOnTheScreen();
+  expect(screen.queryByText('토요일 6시 출발')).toBeNull();
+});
+
 test('홈에는 세 개까지만 보인다', async () => {
   new Server(민준, [], { 'GET /api/bulletins/now': () => [1, 2, 3, 4].map((id) => bulletin({ id, body: `공지 ${id}번` })) });
   await open('/');
@@ -68,13 +80,14 @@ test('30일보다 뒤의 날짜로는 올릴 수 없다', async () => {
 });
 
 test('내리기는 한 번 더 묻고, 이미 내려간 공지여도 오류로 보이지 않는다', async () => {
-  let all = [bulletin({ canRemove: true, myTurn: false }), bulletin({ id: 4, body: '지난 일', past: true, myTurn: false })];
+  let all = [bulletin({ canRemove: true, myTurn: false }), bulletin({ id: 4, body: '지난 일', past: true, myTurn: false, checked: ['아빠'], waiting: ['민준'] })];
   const server = new Server(엄마, [], {
     'GET /api/bulletins': () => ({ bulletins: all, hasMore: false }),
     'DELETE /api/bulletins/5': () => { all = all.slice(1); throw new Refusal(404, '공지를 찾을 수 없어요.'); },
   });
   await open('/bulletins');
   expect(await screen.findByText(/지난 공지$/)).toBeOnTheScreen();
+  expect(screen.getByText('확인: 아빠')).toBeOnTheScreen();
   await press('공지 내리기');
   expect(server.received('DELETE /api/bulletins/5')).toHaveLength(0);
   await press('정말 내리기');

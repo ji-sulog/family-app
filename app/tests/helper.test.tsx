@@ -66,10 +66,13 @@ test('AI가 쓰는 동안에도 다른 것을 물을 수 있고, 답은 물었�
   expect(inOrder).toEqual(['AI의 답이에요.', '할머니 초대']);
 });
 
-test('위험하다는 말에는 안내를 먼저 보여주고 AI에게 넘기지 않는다', async () => {
+test('위험하다는 말에는 안내만 펼치고, 설명서는 제목만 두고 AI에게 넘기지 않는다', async () => {
   await ask('학교에서 맞았어', { [SEARCH]: () => ({ danger: '위급하면 112', items: [용돈] }) });
   expect(await screen.findByText('위급하면 112')).toBeOnTheScreen();
   expect(screen.queryByRole('button', { name: LAB })).toBeNull();
+  expect(screen.queryByText('홈에서 용돈 요청을 눌러요.')).toBeNull();
+  await press(용돈.title);
+  expect(await screen.findByText('홈에서 용돈 요청을 눌러요.')).toBeOnTheScreen();
 });
 
 test('찾지 못하거나 실험실이 꺼져 있으면 실험실 버튼이 없다', async () => {

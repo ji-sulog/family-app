@@ -81,16 +81,22 @@ test('메모를 저장했는데 답을 못 받고 고쳐서 다시 저장하면,
   expect(server.received('PUT /api/memo/5')).toEqual([{ body: '우유와 빵 사기', version: 0 }]);
 });
 
-test('다른 기기에서 먼저 고친 메모면 알려주고 적던 글은 그대로 둔다', async () => {
+test('다른 기기에서 먼저 고친 메모면 알려주고, 적던 글은 두었다가 다시 열면 새 글을 보여준다', async () => {
   const detail = '다른 기기에서 먼저 고친 메모예요. 적은 글을 복사해두고 다시 열어주세요.';
+  let memo = { id: 5, body: '처음 글', version: 3, writtenAt: '2026-12-01T10:00:00Z' };
   new Server(민준, [], {
-    'GET /api/memo/5': () => ({ id: 5, body: '처음 글', version: 3, writtenAt: '2026-12-01T10:00:00Z' }),
-    'PUT /api/memo/5': () => { throw new Refusal(409, detail); },
+    'GET /api/memo/5': () => memo,
+    'PUT /api/memo/5': () => { memo = { ...memo, body: '다른 기기 글', version: 4 }; throw new Refusal(409, detail); },
   });
-  await open('/new/memo?edit=5');
+  await open('/memo/5');
+  await press('메모 고치기');
   await write('메모 내용', '내가 고친 글');
   await press('메모 저장');
 
   expect(await screen.findByText(detail)).toBeOnTheScreen();
   expect(screen.getByLabelText('메모 내용').props.value).toBe('내가 고친 글');
+
+  await press('뒤로');
+  await press('메모 고치기');
+  expect((await screen.findByLabelText('메모 내용')).props.value).toBe('다른 기기 글');
 });

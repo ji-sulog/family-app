@@ -145,7 +145,7 @@ function Sheet({ turns, text, setText, asking, busy, error, ask, onClose, childr
   );
 }
 
-function Answer({ found: { danger, items: [item, ...others] }, written, last, onOpen, lab, writing, failure }: Turn & {
+function Answer({ found: { danger, items }, written, last, onOpen, lab, writing, failure }: Turn & {
   last: boolean;
   onOpen: (item: HelperItem) => void;
   /** 실험실이 꺼져 있거나 다른 답을 쓰고 있으면 없다 */
@@ -154,6 +154,9 @@ function Answer({ found: { danger, items: [item, ...others] }, written, last, on
   failure?: string;
 }) {
   const me = useMe();
+  // 위험하다는 말에는 안내만 펼친다. "사라지고 싶어"에 탈퇴하는 법이 이어지면 안 된다. 잘못 걸린 질문일 수 있어 제목은 남긴다
+  const item = danger ? undefined : items[0];
+  const others = danger ? items : items.slice(1);
   return (
     <>
       {danger && <Bubble strong>{danger}</Bubble>}
@@ -173,8 +176,7 @@ function Answer({ found: { danger, items: [item, ...others] }, written, last, on
           <ManualText>{item.body}</ManualText>
         </View>
       )}
-      {/* 위험하다는 말에는 작은 AI가 답하게 두지 않는다 */}
-      {item && !danger && (written || writing) && (
+      {item && (written || writing) && (
         <View style={[styles.bubble, styles.wide, styles.lab]}>
           <Text style={styles.labTitle}>[실험실] AI가 쓴 답</Text>
           <Text selectable style={styles.words}>{written ?? '답을 쓰고 있어요. 1분쯤 걸릴 수 있어요…'}</Text>
@@ -182,10 +184,10 @@ function Answer({ found: { danger, items: [item, ...others] }, written, last, on
         </View>
       )}
       <ErrorText>{failure}</ErrorText>
-      {item && !danger && !written && lab && <TextLink label="[실험실] AI가 쓴 답도 보기" onPress={lab} />}
+      {item && !written && lab && <TextLink label="[실험실] AI가 쓴 답도 보기" onPress={lab} />}
       {last && others.length > 0 && (
         <View style={{ gap: 8 }}>
-          <Sub>찾던 내용이 아니면 이것도 보세요.</Sub>
+          <Sub>{danger ? '앱 쓰는 법을 물었다면 여기를 눌러보세요.' : '찾던 내용이 아니면 이것도 보세요.'}</Sub>
           <Row>{others.map((o) => <Chip key={o.title} role="button" label={o.title} onPress={() => onOpen(o)} />)}</Row>
         </View>
       )}
